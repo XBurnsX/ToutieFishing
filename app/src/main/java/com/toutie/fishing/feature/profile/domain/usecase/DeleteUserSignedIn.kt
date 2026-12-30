@@ -1,0 +1,11 @@
+package com.toutie.fishing.feature.profile.domain.usecase
+
+import com.toutie.fishing.core.datastore.local_user_manager.domain.LocalUserManager
+import javax.inject.Inject
+
+class DeleteUserSignedIn @Inject constructor(private val localUserManager: LocalUserManager) {
+
+    suspend operator fun invoke() {
+        localUserManager.deleteUserSignedIn()
+    }
+}

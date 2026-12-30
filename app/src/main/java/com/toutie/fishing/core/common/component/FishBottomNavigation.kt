@@ -1,0 +1,138 @@
+package com.toutie.fishing.core.common.component
+
+import android.content.res.Configuration
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Phishing
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Phishing
+import androidx.compose.material.ripple.RippleAlpha
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalRippleConfiguration
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.RippleConfiguration
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.tooling.preview.Devices
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.toutie.fishing.core.common.theme.ToutieFishingTheme
+import com.toutie.fishing.core.common.theme.spacing
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FishBottomNavigation(
+    items: List<BottomNavigationItem>,
+    selected: Int,
+    onItemClick: (Int) -> Unit,
+    onFabClick: () -> Unit,
+) {
+    NavigationBar(
+        modifier = Modifier.fillMaxWidth(),
+        containerColor = MaterialTheme.colorScheme.surface,
+        tonalElevation = 10.dp,
+    ) {
+        items.forEachIndexed { index, item ->
+            if (index == 2) {
+                FloatingActionButton(
+                    onClick = onFabClick,
+                    modifier = Modifier.padding(MaterialTheme.spacing.extraSmall),
+                ) {
+                    Icon(imageVector = Icons.Default.Add, contentDescription = null)
+                }
+            }
+            if (index == (items.size / 2)) return@forEachIndexed
+            CompositionLocalProvider(
+                LocalRippleConfiguration provides
+                    RippleConfiguration(
+                        color = Color.Transparent,
+                        rippleAlpha = RippleAlpha(0f, 0f, 0f, 0f),
+                    )
+            ) {
+                NavigationBarItem(
+                    selected = index == selected,
+                    onClick = { onItemClick(index) },
+                    icon = {
+                        (if (index == selected) item.selectedIcon else item.unselectedIcon)?.let {
+                            Icon(imageVector = it, contentDescription = item.text)
+                        }
+                    },
+                    colors =
+                        NavigationBarItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            indicatorColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.0f),
+                        ),
+                    alwaysShowLabel = true,
+                    label = { item.text?.let { Text(it) } },
+                )
+            }
+        }
+    }
+}
+
+data class BottomNavigationItem(
+    val selectedIcon: ImageVector?,
+    val unselectedIcon: ImageVector?,
+    val text: String?,
+)
+
+@Preview(showBackground = true, device = Devices.PIXEL_6_PRO)
+@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun FishBottomNavigationPreview() {
+    ToutieFishingTheme {
+        var selectedItem by remember { mutableIntStateOf(0) }
+
+        FishBottomNavigation(
+            items =
+                listOf(
+                    BottomNavigationItem(
+                        selectedIcon = Icons.Filled.Home,
+                        unselectedIcon = Icons.Outlined.Home,
+                        text = "Home",
+                    ),
+                    BottomNavigationItem(
+                        selectedIcon = Icons.Filled.Phishing,
+                        unselectedIcon = Icons.Outlined.Phishing,
+                        text = "Catches",
+                    ),
+                    BottomNavigationItem(selectedIcon = null, unselectedIcon = null, text = null),
+                    BottomNavigationItem(
+                        selectedIcon = Icons.Filled.Map,
+                        unselectedIcon = Icons.Outlined.Map,
+                        text = "Map",
+                    ),
+                    BottomNavigationItem(
+                        selectedIcon = Icons.Filled.Person,
+                        unselectedIcon = Icons.Outlined.Person,
+                        text = "Profile",
+                    ),
+                ),
+            selected = selectedItem,
+            onItemClick = { selectedItem = it },
+        ) {}
+    }
+}

@@ -1,0 +1,12 @@
+package com.toutie.fishing.core.datastore.local_user_manager.domain.usecase
+
+import com.toutie.fishing.core.datastore.local_user_manager.domain.LocalUserManager
+import javax.inject.Inject
+import kotlinx.coroutines.flow.Flow
+
+class ReadAppEntry @Inject constructor(private val localUserManager: LocalUserManager) {
+
+    operator fun invoke(): Flow<Boolean> {
+        return localUserManager.readAppEntry()
+    }
+}
