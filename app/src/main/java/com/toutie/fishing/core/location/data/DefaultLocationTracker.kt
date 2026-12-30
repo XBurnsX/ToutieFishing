@@ -48,7 +48,7 @@ class DefaultLocationTracker(
         return suspendCancellableCoroutine { cont ->
             fusedLocationProviderClient
                 .getCurrentLocation(
-                    Priority.PRIORITY_BALANCED_POWER_ACCURACY,
+                    Priority.PRIORITY_HIGH_ACCURACY,
                     CancellationTokenSource().token,
                 )
                 .apply {

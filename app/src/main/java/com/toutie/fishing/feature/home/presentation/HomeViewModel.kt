@@ -19,6 +19,8 @@ import com.toutie.fishing.core.firebase.firestore.data.mapper.toLogbook
 import com.toutie.fishing.core.firebase.firestore.domain.usecase.GetLogbooks
 import com.toutie.fishing.core.location.domain.LocationTracker
 import com.toutie.fishing.feature.home.domain.usecase.GetWeather
+import com.toutie.fishing.feature.score.ScoreRepository
+import com.toutie.fishing.feature.score.ScoreResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.async
@@ -42,7 +44,11 @@ constructor(
     private val locationTracker: LocationTracker,
     private val locationHelper: LocationHelper,
     private val getLogbooks: GetLogbooks,
+    private val scoreRepository: ScoreRepository,
 ) : ViewModel() {
+    private val _scoreState = MutableStateFlow(ScoreUiState())
+    val scoreState: StateFlow<ScoreUiState> = _scoreState.asStateFlow()
+
     private val _state = MutableStateFlow(HomeState())
     val state: StateFlow<HomeState> = _state.asStateFlow()
 
@@ -123,6 +129,8 @@ constructor(
             return@launch
         }
 
+        loadScore(lat, lon)
+
         _weatherState.value = _weatherState.value.copy(lat = lat, lon = lon)
 
         getWeather
@@ -148,6 +156,19 @@ constructor(
                 }
             }
             .launchIn(viewModelScope)
+    }
+
+    private fun loadScore(lat: Double, lon: Double) {
+        _scoreState.value = _scoreState.value.copy(isLoading = true)
+        viewModelScope.launch {
+            try {
+                val result = scoreRepository.load(lat, lon)
+                _scoreState.value = ScoreUiState(isLoading = false, result = result)
+            } catch (e: Exception) {
+                Timber.tag("Score").e(e)
+                _scoreState.value = _scoreState.value.copy(isLoading = false)
+            }
+        }
     }
 
     private fun pullToRefresh() {

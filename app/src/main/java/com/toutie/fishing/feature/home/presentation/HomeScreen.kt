@@ -60,6 +60,7 @@ fun HomeScreen(
 ) {
     val state by viewModel.state.collectAsState()
     val weatherState by viewModel.weatherState.collectAsState()
+    val scoreState by viewModel.scoreState.collectAsState()
     val logbooksState by viewModel.logbooksState.collectAsState()
     val pullToRefreshState =
         com.github.fengdai.compose.pulltorefresh.rememberPullToRefreshState(
@@ -149,6 +150,7 @@ fun HomeScreen(
     ) {
         HomeContent(
             weatherState = weatherState,
+            scoreState = scoreState,
             context = context,
             city = getReadableLocation(weatherState.lat, weatherState.lon, context),
             logbooksState = logbooksState,
@@ -167,6 +169,7 @@ fun HomeContent(
     modifier: Modifier = Modifier,
     context: Context,
     weatherState: WeatherState,
+    scoreState: ScoreUiState,
     city: String?,
     logbooksState: LogbooksState,
     onCatchClick: (logbook: Logbook?) -> Unit,
@@ -179,6 +182,12 @@ fun HomeContent(
                 .padding(top = MaterialTheme.spacing.small)
                 .then(modifier)
     ) {
+        com.toutie.fishing.feature.score.ScoreCard(
+            modifier = Modifier.padding(horizontal = MaterialTheme.spacing.medium),
+            result = scoreState.result,
+            isLoading = scoreState.isLoading,
+        )
+        Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
         WeatherCard(
             modifier = Modifier.padding(horizontal = MaterialTheme.spacing.medium),
             weather = weatherState.weather,
@@ -220,6 +229,7 @@ private fun HomeContentPreview() {
         Surface {
             HomeContent(
                 weatherState = WeatherState(),
+                scoreState = ScoreUiState(),
                 city = "Tokyo",
                 context = LocalContext.current,
                 onCatchClick = {},
