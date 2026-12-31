@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -119,7 +120,7 @@ fun StatsScreen(viewModel: StatsViewModel = hiltViewModel()) {
 
         if (d.months.isNotEmpty()) {
             Title("Prises par mois")
-            Bars(d.months.map { it.first to it.second }, highlightTop = false)
+            Bars(d.months.map { it.first to it.second.toDouble() }, highlightTop = false)
         }
 
         if (d.records.isNotEmpty()) {
@@ -175,8 +176,52 @@ fun StatsScreen(viewModel: StatsViewModel = hiltViewModel()) {
             d.rods.forEach { GroupRow(it) }
         }
         if (d.fish > 0) {
-            Title("Prises selon l'heure")
-            Bars(d.hours.map { "${it.first}h" to it.second }, highlightTop = true)
+            Title("Selon l'heure")
+            var hourMode by rememberSaveable { mutableStateOf(0) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 10.dp)) {
+                FilterChip(selected = hourMode == 0, onClick = { hourMode = 0 }, label = { Text("Nombre de prises") })
+                FilterChip(selected = hourMode == 1, onClick = { hourMode = 1 }, label = { Text("Prises/h") })
+            }
+            if (hourMode == 0) {
+                Bars(d.hours.map { "${it.first}h" to it.second.toDouble() }, highlightTop = true)
+            } else {
+                // Rendement réel: prises ÷ temps réellement pêché dans la tranche (pauses retirées). Sous 15 min: pas de barre.
+                val rates = d.hourRates.associate { it.hour to it.perHour }
+                Bars(
+                    (0..22 step 2).map { h -> "${h}h" to (rates[h] ?: 0.0) },
+                    highlightTop = true,
+                    fmt = { String.format(java.util.Locale.FRENCH, "%.1f", it) },
+                )
+            }
+        }
+        if (d.hourRates.isNotEmpty()) {
+            Title("Détail du rendement par tranche")
+            Text(
+                "Prises par heure de pêche réelle (pauses retirées). En dessous de 15 min dans une tranche, pas de taux.",
+                fontSize = 12.sp,
+                color = muted,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+            val best = d.hourRates.mapNotNull { r -> r.perHour?.let { r to it } }.maxByOrNull { it.second }?.first
+            d.hourRates.forEach { r ->
+                Row(
+                    Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(14.dp)).background(CardBg).padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("${r.hour} h – ${r.hour + 2} h" + if (r == best) "  ★" else "", fontWeight = FontWeight.Bold)
+                        Text("${r.catches} prise(s) · ${fmtDuration(r.millis)} de pêche", fontSize = 12.sp, color = muted)
+                    }
+                    Text(fmtRate(r.perHour), fontSize = 12.sp, color = if (r.perHour != null) Green else muted)
+                }
+            }
+            if (d.hourSessionsSkipped > 0) {
+                Text(
+                    "${d.hourSessionsSkipped} sortie(s) faites avant l'enregistrement des pauses ne sont pas comptées ici.",
+                    fontSize = 12.sp,
+                    color = muted,
+                )
+            }
         }
 
         Spacer(Modifier.height(20.dp))
@@ -256,13 +301,13 @@ private fun GroupRow(g: StatGroup) {
 }
 
 @Composable
-private fun Bars(items: List<Pair<String, Int>>, highlightTop: Boolean) {
-    val max = (items.maxOfOrNull { it.second } ?: 0).coerceAtLeast(1)
+private fun Bars(items: List<Pair<String, Double>>, highlightTop: Boolean, fmt: (Double) -> String = { it.toInt().toString() }) {
+    val max = (items.maxOfOrNull { it.second } ?: 0.0).coerceAtLeast(1e-9)
     Row(Modifier.fillMaxWidth().height(150.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
         items.forEach { (label, n) ->
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-                Text(if (n > 0) "$n" else "", fontSize = 11.sp)
-                val h = if (n == 0) 2.dp else (96.dp * n / max).coerceAtLeast(6.dp)
+                Text(if (n > 0) fmt(n) else "", fontSize = 11.sp)
+                val h = if (n <= 0.0) 2.dp else (96.dp * (n / max).toFloat()).coerceAtLeast(6.dp)
                 val strong = !highlightTop || n * 2 >= max
                 Box(Modifier.fillMaxWidth().height(h).clip(RoundedCornerShape(6.dp)).background(if (strong) Red else Red.copy(alpha = 0.35f)))
                 Spacer(Modifier.height(4.dp))

@@ -110,6 +110,14 @@ class StatsAnalyzer @Inject constructor() {
             .put("ciel", grp(d.skies))
             .put("cannes", grp(d.rods))
             .put("prises_par_mois", JSONObject().also { o -> d.months.forEach { (m, n) -> o.put(m, n) } })
+            .put(
+                "rendement_par_tranche_de_2h",
+                JSONObject().also { o ->
+                    d.hourRates.forEach { r ->
+                        o.put("${r.hour}h", JSONObject().put("prises", r.catches).put("minutes_de_peche", r.millis / 60_000).put("prises_par_heure", r.perHour ?: JSONObject.NULL))
+                    }
+                },
+            )
             .put("prises_par_tranche_de_2h", JSONObject().also { o -> d.hours.filter { it.second > 0 }.forEach { (h, n) -> o.put("${h}h", n) } })
     }
 

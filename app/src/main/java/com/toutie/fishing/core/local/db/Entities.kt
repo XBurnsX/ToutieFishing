@@ -45,6 +45,12 @@ data class EquipmentEntity(
     @androidx.room.ColumnInfo(defaultValue = "") val specs: String = "",
     val favorite: Boolean,
     val createdAt: Long,
+    /** Exemplaires possédés. À 0, l'article reste visible (à racheter) mais n'est plus utilisable. */
+    @androidx.room.ColumnInfo(defaultValue = "1") val quantity: Int = 1,
+    /** Exemplaires perdus en pêche, au total. */
+    @androidx.room.ColumnInfo(defaultValue = "0") val lostCount: Int = 0,
+    /** Retiré du coffre mais gardé pour que l'historique (stats, prises) reste lisible. */
+    @androidx.room.ColumnInfo(defaultValue = "0") val archived: Boolean = false,
 )
 
 @Entity(tableName = "spots")
@@ -100,6 +106,15 @@ data class SessionCatchEntity(
     val lng: Double? = null,
 )
 
+/** Une pause de session: début et fin réels, pour savoir à quelle heure on pêchait vraiment. */
+@Entity(tableName = "session_pauses")
+data class SessionPauseEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val sessionId: Long,
+    val startedAt: Long,
+    val endedAt: Long? = null,
+)
+
 @Entity(tableName = "session_lure_uses")
 data class SessionLureUseEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -107,4 +122,6 @@ data class SessionLureUseEntity(
     val lureId: Long,
     val startedAt: Long,
     val pausedMs: Long = 0,
+    /** Fin d'utilisation du leurre avant le prochain changement (ex.: leurre perdu). */
+    val endedAt: Long? = null,
 )

@@ -90,6 +90,7 @@ fun ActiveSessionScreen(viewModel: ActiveSessionViewModel = hiltViewModel(), onC
         }
     }
     var dialog by rememberSaveable { mutableStateOf("") }
+    var lostName by rememberSaveable { mutableStateOf("") }
 
     if (s == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -147,7 +148,7 @@ fun ActiveSessionScreen(viewModel: ActiveSessionViewModel = hiltViewModel(), onC
             if (!ended) {
                 Text("Leurre actuellement utilisé", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
-                CurrentLure(ui.currentLure)
+                CurrentLure(ui.currentLure, enabled = !paused) { dialog = "lost" }
                 Spacer(Modifier.height(14.dp))
                 Button(
                     onClick = { dialog = "catch" },
@@ -289,6 +290,56 @@ fun ActiveSessionScreen(viewModel: ActiveSessionViewModel = hiltViewModel(), onC
                 onDismiss = { dialog = "" },
             )
         }
+        "lost" -> {
+            val l = ui.currentLure
+            if (l == null) dialog = "" else
+                AlertDialog(
+                    onDismissRequest = { dialog = "" },
+                    title = { Text("Leurre perdu ?") },
+                    text = {
+                        Column {
+                            Text(lureTitle(l), fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                if (l.quantity <= 1)
+                                    "C'est ton dernier exemplaire. Son historique sera conservé, mais Sol ne te le proposera plus jusqu'à son rachat."
+                                else
+                                    "Il te restera ${l.quantity - 1} exemplaire${if (l.quantity - 1 > 1) "s" else ""} dans ton coffre.",
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                lostName = lureTitle(l)
+                                viewModel.declareLoss { left -> dialog = if (left == 0) "replace" else "" }
+                            },
+                        ) { Text("Confirmer la perte", color = Red) }
+                    },
+                    dismissButton = { TextButton(onClick = { dialog = "" }) { Text("Annuler") } },
+                )
+        }
+        "replace" -> {
+            val noneLeft = ui.allLures.none { it.quantity > 0 }
+            AlertDialog(
+                onDismissRequest = { dialog = "" },
+                title = { Text("Sol — Leurre de remplacement", fontSize = 15.sp, fontWeight = FontWeight.SemiBold) },
+                text = {
+                    Text(
+                        if (noneLeft)
+                            "Tu n'as plus de ${lostName.ifBlank { "ce leurre" }}, et ton coffre ne contient plus aucun autre leurre disponible. " +
+                                "Sol peut quand même te conseiller où lancer. Pense à en ajouter ou à en racheter dans Mon équipement."
+                        else
+                            "Tu n'as plus de ${lostName.ifBlank { "ce leurre" }}. " +
+                                "Voici les meilleures alternatives disponibles dans ton coffre pour les conditions actuelles.",
+                    )
+                },
+                confirmButton = {
+                    Button(onClick = { dialog = "suggest" }, shape = RoundedCornerShape(10.dp)) { Text("Voir les suggestions") }
+                },
+                dismissButton = { TextButton(onClick = { dialog = "change" }) { Text("Choisir moi-même", color = Red) } },
+            )
+        }
         "end" ->
             AlertDialog(
                 onDismissRequest = { dialog = "" },
@@ -310,15 +361,27 @@ fun ActiveSessionScreen(viewModel: ActiveSessionViewModel = hiltViewModel(), onC
 }
 
 @Composable
-private fun CurrentLure(l: EquipmentEntity?) {
+private fun CurrentLure(l: EquipmentEntity?, enabled: Boolean, onLost: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).background(Color.White), contentAlignment = Alignment.Center) {
             l?.photoPath?.let { AsyncImage(File(it), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
         }
         Spacer(Modifier.width(12.dp))
-        Column {
+        Column(Modifier.weight(1f)) {
             Text(l?.let { lureTitle(it) } ?: "Aucun leurre choisi", fontWeight = FontWeight.Bold)
             l?.let { lureSub(it).takeIf { s -> s.isNotBlank() }?.let { s -> Text(s, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+            l?.let { Text(if (it.quantity > 0) "En stock: ${it.quantity}" else "Plus en stock", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        if (l != null) {
+            OutlinedButton(
+                onClick = onLost,
+                enabled = enabled,
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, Red),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            ) {
+                Text("Perdu", color = Red, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }
@@ -356,13 +419,14 @@ private fun LurePicker(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 if (items.isEmpty()) Text(empty)
-                items.forEach { l ->
-                    val heavy = l.id in ui.tooHeavyIds
+                items.sortedBy { it.quantity <= 0 }.forEach { l ->
+                    val soldOut = l.quantity <= 0
+                    val heavy = l.id in ui.tooHeavyIds || soldOut
                     Row(
                         Modifier.fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
                             .clickable(enabled = !heavy) { onPick(l.id) }
-                            .alpha(if (heavy) 0.4f else 1f)
+                            .alpha(if (soldOut) 0.65f else if (heavy) 0.4f else 1f)
                             .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -372,9 +436,9 @@ private fun LurePicker(
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text(lureTitle(l), fontWeight = FontWeight.SemiBold)
-                            Text(lureSub(l), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            val extra = if (heavy) "Trop lourd/léger pour la canne" else labels[l.id]
-                            if (extra != null) Text(extra, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                            Text(listOf(lureSub(l), "En stock: ${l.quantity}").filter { it.isNotBlank() }.joinToString(" · "), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            val extra = if (soldOut) "Épuisé" else if (heavy) "Trop lourd/léger pour la canne" else labels[l.id]
+                            if (extra != null) Text(extra, fontSize = 12.sp, color = if (soldOut) Color(0xFFFF8A80) else MaterialTheme.colorScheme.primary)
                         }
                     }
                 }

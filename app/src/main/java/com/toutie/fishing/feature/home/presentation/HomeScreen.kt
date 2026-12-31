@@ -146,6 +146,7 @@ fun HomeScreen(
                 it?.let { it1 -> onNavigateToDetail(it1.toToDetailState(isInEditMode = false)) }
             },
             logbooks = logbooksState.logbooks,
+            sessionCatches = sessionCatches.sortedByDescending { it.at }.take(30),
         )
     }
 
@@ -237,6 +238,7 @@ fun HomeContent(
         Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
         RecentCatches(
             logbooks = logbooksState.logbooks,
+            sessionCatches = sessionCatches.sortedByDescending { it.at }.take(10),
             onViewAllClick = { onViewAllCatchesClick() },
             onCatchClick = onCatchClick,
             isLoading = logbooksState.isLoading,

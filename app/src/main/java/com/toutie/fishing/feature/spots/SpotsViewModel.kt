@@ -105,13 +105,14 @@ constructor(
                 spotDao.observeAll(),
                 sessionDao.observeAllSessions(),
                 sessionDao.observeAllCatches(),
-                sessionDao.observeAllUses(),
-                equipmentDao.observeAll(),
-            ) { spots, sessions, catches, uses, equipment ->
+                combine(sessionDao.observeAllUses(), sessionDao.observeAllPauses()) { u, p -> u to p },
+                equipmentDao.observeAllWithArchived(),
+            ) { spots, sessions, catches, usesAndPauses, equipment ->
+                val (uses, pauses) = usesAndPauses
                 val spot = spots.firstOrNull { it.id == id } ?: return@combine null
                 val now = System.currentTimeMillis()
                 val ss = sessions.filter { it.spotId == id }
-                val stats = computeStats(StatsPeriod.ALL, null, ss, catches, uses, equipment, now)
+                val stats = computeStats(StatsPeriod.ALL, null, ss, catches, uses, equipment, now, pauses)
                 SpotDetail(
                     spot,
                     stats,
@@ -123,6 +124,11 @@ constructor(
     fun toggleFavorite() {
         val sp = detail.value?.spot ?: return
         viewModelScope.launch { spotDao.update(sp.copy(favorite = !sp.favorite)) }
+    }
+
+    fun saveNotes(text: String) {
+        val sp = detail.value?.spot ?: return
+        viewModelScope.launch { spotDao.update(sp.copy(notes = text.trim())) }
     }
 
     fun startHere() {

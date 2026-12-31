@@ -84,6 +84,38 @@ object Migrations {
             }
         }
 
+    val MIGRATION_13_14: Migration =
+        object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `session_pauses` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`sessionId` INTEGER NOT NULL, `startedAt` INTEGER NOT NULL, `endedAt` INTEGER)"
+                )
+            }
+        }
+
+    val MIGRATION_12_13: Migration =
+        object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE equipment ADD COLUMN archived INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+    val MIGRATION_11_12: Migration =
+        object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE session_lure_uses ADD COLUMN endedAt INTEGER")
+            }
+        }
+
+    val MIGRATION_10_11: Migration =
+        object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE equipment ADD COLUMN quantity INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE equipment ADD COLUMN lostCount INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
     val MIGRATION_9_10: Migration =
         object : Migration(9, 10) {
             override fun migrate(db: SupportSQLiteDatabase) {

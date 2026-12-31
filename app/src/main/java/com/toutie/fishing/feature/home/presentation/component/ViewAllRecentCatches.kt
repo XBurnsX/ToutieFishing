@@ -38,6 +38,7 @@ fun ViewAllRecentCatches(
     sheetState: SheetState,
     isLoading: Boolean,
     logbooks: List<Logbook?>?,
+    sessionCatches: List<com.toutie.fishing.core.local.db.SessionCatchEntity> = emptyList(),
     onItemClick: (logbook: Logbook?) -> Unit,
 ) {
     val lazyGridState = rememberLazyGridState()
@@ -64,11 +65,11 @@ fun ViewAllRecentCatches(
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         FishLoading(modifier = Modifier.fillMaxWidth())
                     }
-                } else if (!logbooks.isNullOrEmpty()) {
+                } else if (!logbooks.isNullOrEmpty() || sessionCatches.isNotEmpty()) {
 
                     val uniqueRecentCatchList = mutableListOf<Logbook>()
                     var uniqueJenisIkan = ""
-                    for (logbook in logbooks.sortedByDescending { it?.waktuPenangkapan }) {
+                    for (logbook in (logbooks ?: emptyList()).sortedByDescending { it?.waktuPenangkapan }) {
                         if (logbook != null) {
                             if (logbook.jenisIkan != uniqueJenisIkan) {
                                 uniqueRecentCatchList.add(logbook)
@@ -77,6 +78,9 @@ fun ViewAllRecentCatches(
                         }
                     }
 
+                    items(count = sessionCatches.size, key = { "s${sessionCatches[it].id}" }) { index ->
+                        SessionCatchItem(sessionCatches[index])
+                    }
                     items(count = uniqueRecentCatchList.size, key = { it }) { index ->
                         CatchItem(
                             logbook = uniqueRecentCatchList[index],

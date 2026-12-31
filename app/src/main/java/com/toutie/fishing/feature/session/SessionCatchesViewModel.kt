@@ -33,7 +33,7 @@ class SessionCatchesViewModel
 @Inject
 constructor(sessionDao: SessionDao, equipmentDao: EquipmentDao) : ViewModel() {
     val rows: StateFlow<List<CatchRow>> =
-        combine(sessionDao.observeAllCatches(), sessionDao.observeAllSessions(), equipmentDao.observeAll()) { catches, sessions, equipment ->
+        combine(sessionDao.observeAllCatches(), sessionDao.observeAllSessions(), equipmentDao.observeAllWithArchived()) { catches, sessions, equipment ->
                 val bySession = sessions.associateBy { it.id }
                 val byLure = equipment.associateBy { it.id }
                 catches.map { c ->

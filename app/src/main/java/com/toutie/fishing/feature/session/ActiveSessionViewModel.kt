@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.toutie.fishing.core.local.db.EquipmentDao
 import com.toutie.fishing.core.local.db.EquipmentEntity
 import com.toutie.fishing.core.local.db.SessionCatchEntity
+import com.toutie.fishing.core.local.db.SessionPauseEntity
 import com.toutie.fishing.core.local.db.SessionDao
 import com.toutie.fishing.core.local.db.SessionEntity
 import com.toutie.fishing.core.local.db.SessionLureUseEntity
@@ -72,7 +73,7 @@ class ActiveSessionViewModel
 constructor(
     savedStateHandle: SavedStateHandle,
     private val sessionDao: SessionDao,
-    equipmentDao: EquipmentDao,
+    private val equipmentDao: EquipmentDao,
     spotDao: SpotDao,
     holder: CurrentWeatherHolder,
     @ApplicationContext private val appContext: Context,
@@ -96,6 +97,7 @@ constructor(
                 @Suppress("UNCHECKED_CAST") val spots = values[4] as List<com.toutie.fishing.core.local.db.SpotEntity>
                 @Suppress("UNCHECKED_CAST") val weather = values[5] as com.toutie.fishing.feature.home.domain.model.Weather?
                 val lures = equipment.filter { it.category == EquipmentCategory.LEURRES.name }
+                val usable = lures.filter { it.quantity > 0 }
                 val rod =
                     equipment.firstOrNull { it.id == s?.rodId }
                         ?: equipment.filter { it.category == EquipmentCategory.CANNES.name }.singleOrNull()
@@ -106,7 +108,7 @@ constructor(
                 val species = s?.species?.split(",")?.filter { it.isNotBlank() }.orEmpty()
                 val ranked =
                     rankLures(
-                        lures = lures,
+                        lures = usable,
                         cloud = cloudiness(weather?.current?.weatherCode),
                         clarity = spot?.clarity?.takeIf { it.isNotBlank() },
                         current = spot?.current?.takeIf { it.isNotBlank() },
@@ -117,7 +119,7 @@ constructor(
                 ActiveUi(
                     session = s,
                     catches = catches,
-                    currentLure = lures.firstOrNull { it.id == s?.currentLureId },
+                    currentLure = lures.firstOrNull { it.id == s?.currentLureId && it.quantity > 0 },
                     allLures = lures,
                     suggestions = diversify(ranked, emptySet()),
                     tooHeavyIds =
@@ -193,8 +195,8 @@ constructor(
             }
             u.currentLure?.let { ctx.put("leurre_en_cours_id", it.id) }
             val lures = org.json.JSONArray()
-            u.allLures.forEach { l ->
-                val o = org.json.JSONObject().put("id", l.id).put("type", l.subcategory).put("marque", l.brand).put("nom", l.name)
+            u.allLures.filter { it.quantity > 0 }.forEach { l ->
+                val o = org.json.JSONObject().put("quantite_en_stock", l.quantity).put("id", l.id).put("type", l.subcategory).put("marque", l.brand).put("nom", l.name)
                 if (l.color.isNotBlank()) o.put("couleur", l.color)
                 l.weightG?.let { o.put("poids_g", it) }
                 runCatching { org.json.JSONObject(l.specs) }.getOrNull()?.takeIf { it.length() > 0 }?.let { o.put("caracteristiques", it) }
@@ -209,7 +211,7 @@ constructor(
             }
             ctx.put("prises_de_la_session", prises)
             advisor
-                .advise(bitmaps, ctx, u.allLures.filter { it.id !in u.tooHeavyIds }.map { it.id }.toSet())
+                .advise(bitmaps, ctx, u.allLures.filter { it.id !in u.tooHeavyIds && it.quantity > 0 }.map { it.id }.toSet())
                 .onSuccess { r -> _advice.update { it.copy(loading = false, result = r) } }
                 .onFailure { e -> _advice.update { it.copy(loading = false, error = e.message ?: "Erreur") } }
         }
@@ -241,6 +243,26 @@ constructor(
         viewModelScope.launch { sessionDao.deleteCatch(last.id) }
     }
 
+    /**
+     * Déclare le leurre en cours perdu (fil cassé, accroché...): une unité de moins en stock, le tout
+     * sans quitter la session. À 0, il reste dans le coffre mais n'est plus proposé.
+     * Renvoie la quantité restante, ou null s'il n'y avait pas de leurre en cours.
+     */
+    fun declareLoss(onDone: (remaining: Int) -> Unit) {
+        val lure = ui.value.currentLure ?: return
+        val left = (lure.quantity - 1).coerceAtLeast(0)
+        viewModelScope.launch {
+            equipmentDao.update(lure.copy(quantity = left, lostCount = lure.lostCount + 1))
+            // Le chrono de ce leurre s'arrête tout de suite; la session, elle, continue.
+            val now = System.currentTimeMillis()
+            ui.value.uses.lastOrNull { it.lureId == lure.id && it.endedAt == null }?.let { u ->
+                sessionDao.updateUse(u.copy(endedAt = now))
+            }
+            if (left == 0) ui.value.session?.let { sessionDao.update(it.copy(currentLureId = null)) }
+            onDone(left)
+        }
+    }
+
     fun changeLure(lureId: Long) {
         val s = ui.value.session ?: return
         if (s.currentLureId == lureId) return
@@ -254,12 +276,15 @@ constructor(
         val s = ui.value.session ?: return
         val now = System.currentTimeMillis()
         viewModelScope.launch {
-            if (s.pausedAt == null) sessionDao.update(s.copy(pausedAt = now))
-            else {
+            if (s.pausedAt == null) {
+                sessionDao.update(s.copy(pausedAt = now))
+                sessionDao.insertPause(SessionPauseEntity(sessionId = s.id, startedAt = now))
+            } else {
+                sessionDao.closePause(s.id, now)
                 val d = now - s.pausedAt
                 sessionDao.update(s.copy(pausedAt = null, pausedTotalMs = s.pausedTotalMs + d))
                 // Le temps de pause est retiré du leurre qui était en cours.
-                ui.value.uses.lastOrNull()?.let { u -> sessionDao.updateUse(u.copy(pausedMs = u.pausedMs + d)) }
+                ui.value.uses.lastOrNull()?.takeIf { it.endedAt == null }?.let { u -> sessionDao.updateUse(u.copy(pausedMs = u.pausedMs + d)) }
             }
         }
     }
@@ -269,8 +294,9 @@ constructor(
         val now = System.currentTimeMillis()
         viewModelScope.launch {
             val d = s.pausedAt?.let { now - it } ?: 0L
+            if (d > 0) sessionDao.closePause(s.id, now)
             sessionDao.update(s.copy(endedAt = now, pausedAt = null, pausedTotalMs = s.pausedTotalMs + d))
-            if (d > 0) ui.value.uses.lastOrNull()?.let { u -> sessionDao.updateUse(u.copy(pausedMs = u.pausedMs + d)) }
+            if (d > 0) ui.value.uses.lastOrNull()?.takeIf { it.endedAt == null }?.let { u -> sessionDao.updateUse(u.copy(pausedMs = u.pausedMs + d)) }
         }
     }
 }
@@ -287,8 +313,8 @@ fun lureStats(ui: ActiveUi, now: Long): List<LureStat> {
     val end = s.endedAt ?: now
     return ui.uses
         .mapIndexed { i, u ->
-            val to = ui.uses.getOrNull(i + 1)?.startedAt ?: end
-            val pausedNow = if (s.endedAt == null && i == ui.uses.lastIndex) s.pausedAt?.let { now - it } ?: 0L else 0L
+            val to = u.endedAt ?: ui.uses.getOrNull(i + 1)?.startedAt ?: end
+            val pausedNow = if (s.endedAt == null && i == ui.uses.lastIndex && u.endedAt == null) s.pausedAt?.let { now - it } ?: 0L else 0L
             Triple(u.lureId, (to - u.startedAt - u.pausedMs - pausedNow).coerceAtLeast(0), u)
         }
         .groupBy { it.first }

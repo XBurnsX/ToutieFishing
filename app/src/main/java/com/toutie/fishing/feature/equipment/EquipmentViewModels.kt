@@ -180,6 +180,12 @@ constructor(private val dao: EquipmentDao, savedStateHandle: SavedStateHandle) :
     val item: StateFlow<EquipmentEntity?> =
         dao.observe(id).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
+    fun changeQuantity(delta: Int) {
+        val current = item.value ?: return
+        val q = (current.quantity + delta).coerceAtLeast(0)
+        if (q != current.quantity) viewModelScope.launch { dao.update(current.copy(quantity = q)) }
+    }
+
     fun toggleFavorite() {
         val current = item.value ?: return
         viewModelScope.launch { dao.update(current.copy(favorite = !current.favorite)) }
@@ -188,8 +194,13 @@ constructor(private val dao: EquipmentDao, savedStateHandle: SavedStateHandle) :
     fun delete(onDone: () -> Unit) {
         val current = item.value ?: return
         viewModelScope.launch {
-            dao.delete(current)
-            current.photoPath?.let { runCatching { File(it).delete() } }
+            if (dao.historyCount(current.id) > 0) {
+                // Déjà utilisé en session: on le retire du coffre mais on garde la fiche pour l'historique.
+                dao.update(current.copy(archived = true, quantity = 0, favorite = false))
+            } else {
+                dao.delete(current)
+                current.photoPath?.let { runCatching { File(it).delete() } }
+            }
             onDone()
         }
     }

@@ -4,6 +4,7 @@ import com.toutie.fishing.core.local.db.EquipmentEntity
 import com.toutie.fishing.core.local.db.SessionCatchEntity
 import com.toutie.fishing.core.local.db.SessionEntity
 import com.toutie.fishing.core.local.db.SessionLureUseEntity
+import com.toutie.fishing.core.local.db.SessionPauseEntity
 import com.toutie.fishing.feature.session.lureSub
 import com.toutie.fishing.feature.session.lureTitle
 import java.util.Calendar
@@ -23,6 +24,11 @@ data class StatGroup(val name: String, val outings: Int, val catches: Int, val m
     val perHour: Double? get() = if (millis >= MIN_MS) catches * 3_600_000.0 / millis else null
 }
 
+/** Rendement par tranche de 2 h, avec le temps réellement passé à pêcher (pauses retirées) dans cette tranche. */
+data class HourRate(val hour: Int, val catches: Int, val millis: Long) {
+    val perHour: Double? get() = if (millis >= MIN_MS) catches * 3_600_000.0 / millis else null
+}
+
 data class StatRecord(val species: String, val count: Int, val maxCm: Double?, val maxLb: Double?)
 
 data class StatsData(
@@ -35,6 +41,9 @@ data class StatsData(
     val avgLb: Double?,
     val months: List<Pair<String, Int>>,
     val hours: List<Pair<Int, Int>>,
+    val hourRates: List<HourRate>,
+    /** Sorties d'avant l'enregistrement des pauses: leur heure de pause est inconnue, elles ne comptent pas dans le rendement horaire. */
+    val hourSessionsSkipped: Int,
     val records: List<StatRecord>,
     val lures: List<StatLure>,
     val spots: List<StatGroup>,
@@ -68,6 +77,7 @@ fun computeStats(
     uses: List<SessionLureUseEntity>,
     equipment: List<EquipmentEntity>,
     now: Long,
+    pauses: List<SessionPauseEntity> = emptyList(),
 ): StatsData {
     val from =
         when (period) {
@@ -78,7 +88,9 @@ fun computeStats(
     val inPeriod = sessions.filter { it.startedAt >= from }
     val ids = inPeriod.map { it.id }.toSet()
     val allCatches = catches.filter { it.sessionId in ids }
-    val available = allCatches.map { it.species }.filter { it.isNotBlank() }.distinct().sorted()
+    val available =
+        (allCatches.map { it.species } + inPeriod.flatMap { it.species.split(",") }.map { it.trim() })
+            .filter { it.isNotBlank() }.distinct().sorted()
     val cs = if (species == null) allCatches else allCatches.filter { it.species == species }
     val ss =
         if (species == null) inPeriod
@@ -99,6 +111,33 @@ fun computeStats(
     // Heures (tranches de 2 h)
     val hours = (0..22 step 2).map { h -> h to cs.count { cal.timeInMillis = it.at; cal.get(Calendar.HOUR_OF_DAY) / 2 * 2 == h } }
 
+    // Rendement par heure réelle: temps de pêche par tranche de 2 h (sans les pauses) et prises dans cette tranche.
+    val hourMs = LongArray(12)
+    val hourCatches = IntArray(12)
+    var skipped = 0
+    val pausesBySession = pauses.groupBy { it.sessionId }
+    for (s in ss) {
+        val end = sessionEnd(s, now)
+        val ps =
+            (pausesBySession[s.id] ?: emptyList())
+                .map { it.startedAt.coerceAtLeast(s.startedAt) to (it.endedAt ?: end).coerceAtMost(end) }
+                .filter { it.second > it.first }
+                .sortedBy { it.first }
+        val recorded = ps.sumOf { it.second - it.first }
+        if (s.pausedTotalMs > recorded + 5_000) {
+            skipped++
+            continue
+        }
+        var t = s.startedAt
+        for ((a, b) in ps) {
+            if (a > t) addSpan(t, a, hourMs)
+            t = maxOf(t, b)
+        }
+        if (end > t) addSpan(t, end, hourMs)
+        cs.filter { it.sessionId == s.id }.forEach { cal.timeInMillis = it.at; hourCatches[cal.get(Calendar.HOUR_OF_DAY) / 2]++ }
+    }
+    val hourRates = (0 until 12).filter { hourMs[it] > 0 }.map { HourRate(it * 2, hourCatches[it], hourMs[it]) }
+
     val records =
         cs.groupBy { it.species }.map { (sp, l) -> StatRecord(sp, l.size, l.mapNotNull { it.lengthCm }.maxOrNull(), l.mapNotNull { it.weightLb }.maxOrNull()) }
             .sortedByDescending { it.count }
@@ -110,7 +149,7 @@ fun computeStats(
         val s = byId.getValue(sid)
         val sorted = list.sortedBy { it.startedAt }
         sorted.forEachIndexed { i, u ->
-            val end = sorted.getOrNull(i + 1)?.startedAt ?: sessionEnd(s, now)
+            val end = u.endedAt ?: sorted.getOrNull(i + 1)?.startedAt ?: sessionEnd(s, now)
             msByLure[u.lureId] = (msByLure[u.lureId] ?: 0L) + (end - u.startedAt - u.pausedMs).coerceAtLeast(0)
         }
     }
@@ -141,6 +180,8 @@ fun computeStats(
         avgLb = cs.mapNotNull { it.weightLb }.takeIf { it.isNotEmpty() }?.average(),
         months = months,
         hours = hours,
+        hourRates = hourRates,
+        hourSessionsSkipped = skipped,
         records = records,
         lures = lures,
         spots = group { it.spotName.takeIf { n -> n != "Sans spot" }.orEmpty() },
@@ -148,6 +189,23 @@ fun computeStats(
         rods = group(rodName),
         speciesAvailable = available,
     )
+}
+
+private fun addSpan(from: Long, to: Long, acc: LongArray) {
+    val cal = Calendar.getInstance()
+    var t = from
+    while (t < to) {
+        cal.timeInMillis = t
+        val b = cal.get(Calendar.HOUR_OF_DAY) / 2
+        cal.set(Calendar.HOUR_OF_DAY, b * 2)
+        cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        cal.add(Calendar.HOUR_OF_DAY, 2)
+        val next = if (cal.timeInMillis > t) minOf(to, cal.timeInMillis) else to
+        acc[b] += next - t
+        t = next
+    }
 }
 
 fun fmtDuration(ms: Long): String {

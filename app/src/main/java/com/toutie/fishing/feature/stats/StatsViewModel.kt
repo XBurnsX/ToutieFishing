@@ -34,7 +34,8 @@ constructor(sessionDao: SessionDao, equipmentDao: EquipmentDao, private val anal
                 sessionDao.observeAllSessions(),
                 sessionDao.observeAllCatches(),
                 sessionDao.observeAllUses(),
-                equipmentDao.observeAll(),
+                equipmentDao.observeAllWithArchived(),
+                sessionDao.observeAllPauses(),
             ) { values ->
                 @Suppress("UNCHECKED_CAST")
                 computeStats(
@@ -45,6 +46,7 @@ constructor(sessionDao: SessionDao, equipmentDao: EquipmentDao, private val anal
                     values[4] as List<com.toutie.fishing.core.local.db.SessionLureUseEntity>,
                     values[5] as List<com.toutie.fishing.core.local.db.EquipmentEntity>,
                     System.currentTimeMillis(),
+                    values[6] as List<com.toutie.fishing.core.local.db.SessionPauseEntity>,
                 )
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)

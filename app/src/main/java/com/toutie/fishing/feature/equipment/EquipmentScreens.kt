@@ -1,6 +1,9 @@
 package com.toutie.fishing.feature.equipment
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.alpha
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -235,7 +238,9 @@ fun EquipmentCategoryScreen(
     val custom = items.map { it.subcategory }.filter { it.isNotBlank() && it !in category.subcategories }.distinct()
     val chips = category.subcategories + custom
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
-    val shown = if (selected == null) items else items.filter { it.subcategory == selected }
+    val shown =
+        (if (selected == null) items else items.filter { it.subcategory == selected })
+            .sortedBy { category == EquipmentCategory.LEURRES && it.quantity <= 0 } // épuisés à la fin
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -302,7 +307,8 @@ fun EquipmentCategoryScreen(
 
 @Composable
 private fun ItemCard(item: EquipmentEntity, category: EquipmentCategory, onClick: () -> Unit) {
-    Card(onClick = onClick, shape = CardShape, colors = cardColors(), modifier = Modifier.fillMaxWidth()) {
+    val soldOut = category == EquipmentCategory.LEURRES && item.quantity <= 0
+    Card(onClick = onClick, shape = CardShape, colors = cardColors(), modifier = Modifier.fillMaxWidth().alpha(if (soldOut) 0.62f else 1f)) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
             if (item.photoPath != null) {
                 AsyncImage(
@@ -317,6 +323,19 @@ private fun ItemCard(item: EquipmentEntity, category: EquipmentCategory, onClick
                     null,
                     Modifier.align(Alignment.Center).size(40.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (category == EquipmentCategory.LEURRES) {
+                Text(
+                    if (soldOut) "Épuisé" else "×${item.quantity}",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    modifier =
+                        Modifier.align(Alignment.TopStart)
+                            .padding(8.dp)
+                            .background(if (soldOut) Color(0xFFD32F2F) else Color(0xCC000000), RoundedCornerShape(8.dp))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
                 )
             }
             if (item.favorite) {
@@ -481,6 +500,45 @@ fun EquipmentDetailScreen(
                 )
             }
         }
+        if (category == EquipmentCategory.LEURRES) {
+            Spacer(Modifier.height(12.dp))
+            Card(shape = CardShape, colors = cardColors(), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("Quantité", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        FilledTonalIconButton(onClick = { viewModel.changeQuantity(-1) }, enabled = it.quantity > 0) {
+                            Icon(Icons.Filled.Remove, "Moins")
+                        }
+                        Text(
+                            "${it.quantity}",
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 24.dp),
+                        )
+                        FilledTonalIconButton(onClick = { viewModel.changeQuantity(1) }) {
+                            Icon(Icons.Filled.Add, "Plus")
+                        }
+                    }
+                    if (it.quantity == 0) {
+                        Text(
+                            "Épuisé: il reste dans ton coffre pour le racheter, mais il n'est plus proposé en session.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                    if (it.lostCount > 0) {
+                        Text(
+                            "Perdus en pêche: ${it.lostCount}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                }
+            }
+        }
         Spacer(Modifier.height(12.dp))
         Card(shape = CardShape, colors = cardColors(), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
@@ -540,7 +598,7 @@ fun EquipmentDetailScreen(
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Supprimer cet article?") },
-            text = { Text("La photo et la fiche seront effacées. Impossible de revenir en arrière.") },
+            text = { Text("S'il n'a jamais servi en session, la photo et la fiche seront effacées pour de bon. S'il a déjà servi, il quitte ton coffre mais son historique reste dans tes statistiques.") },
             confirmButton = { TextButton(onClick = { viewModel.delete(onDeleted) }) { Text("Supprimer") } },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Annuler") } },
         )

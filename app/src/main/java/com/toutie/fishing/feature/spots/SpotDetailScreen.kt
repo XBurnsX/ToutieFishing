@@ -126,6 +126,18 @@ fun SpotDetailScreen(
                     Text("Fond / structure", color = muted, modifier = Modifier.padding(top = 5.dp))
                     Text(sp.structure, fontSize = 14.sp)
                 }
+                Text("Mes notes", fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
+                var notes by rememberSaveable(sp.id, sp.notes) { mutableStateOf(sp.notes) }
+                androidx.compose.material3.OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    placeholder = { Text("Ex.: la truite sort au coucher du soleil, approcher par la gauche…") },
+                    minLines = 3,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (notes.trim() != sp.notes.trim()) {
+                    Button(onClick = { viewModel.saveNotes(notes) }, modifier = Modifier.padding(top = 8.dp)) { Text("Enregistrer la note") }
+                }
                 if (sp.analysis.isNotBlank()) {
                     Spacer(Modifier.height(12.dp))
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(CardBg).padding(14.dp)) {
@@ -139,11 +151,13 @@ fun SpotDetailScreen(
                 }
                 Text("Meilleures conditions observées", fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
                 val topSky = st.skies.firstOrNull { it.perHour != null }
-                val topHour = st.hours.maxByOrNull { it.second }?.takeIf { st.fish >= 5 && it.second > 0 }
-                if (topSky == null && topHour == null) {
+                val topRate = st.hourRates.mapNotNull { r -> r.perHour?.let { r to it } }.maxByOrNull { it.second }
+                val topHour = if (topRate != null) null else st.hours.maxByOrNull { it.second }?.takeIf { st.fish >= 5 && it.second > 0 }
+                if (topSky == null && topHour == null && topRate == null) {
                     Text("Pas encore assez de données (il faut au moins 15 min de pêche par condition et 5 prises pour l'heure).", color = muted, fontSize = 13.sp)
                 }
                 topSky?.let { Obs(it.name, fmtRate(it.perHour)) }
+                topRate?.let { (r, v) -> Obs("${r.hour} h à ${r.hour + 2} h", fmtRate(v)) }
                 topHour?.let { Obs("${it.first} h à ${it.first + 2} h", "${it.second} prise(s) sur ${st.fish}") }
             }
             1 -> {

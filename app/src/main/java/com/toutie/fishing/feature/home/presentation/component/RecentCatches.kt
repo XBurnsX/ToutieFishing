@@ -40,6 +40,7 @@ fun RecentCatches(
     modifier: Modifier = Modifier,
     isLoading: Boolean,
     logbooks: List<Logbook?>?,
+    sessionCatches: List<com.toutie.fishing.core.local.db.SessionCatchEntity> = emptyList(),
     onViewAllClick: (logbooks: List<Logbook?>?) -> Unit,
     onCatchClick: (logbook: Logbook?) -> Unit,
 ) {
@@ -65,7 +66,7 @@ fun RecentCatches(
             modifier = Modifier.fillMaxWidth().animateContentSize(),
             state = listState,
             horizontalArrangement =
-                if (!logbooks.isNullOrEmpty()) Arrangement.Start else Arrangement.Center,
+                if (!logbooks.isNullOrEmpty() || sessionCatches.isNotEmpty()) Arrangement.Start else Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (isLoading) {
@@ -77,11 +78,11 @@ fun RecentCatches(
                         FishLoading(circleSize = 8.dp, spaceBetween = 6.dp, travelDistance = 16.dp)
                     }
                 }
-            } else if (!logbooks.isNullOrEmpty()) {
+            } else if (!logbooks.isNullOrEmpty() || sessionCatches.isNotEmpty()) {
 
                 val uniqueRecentCatchList = mutableListOf<Logbook>()
                 var uniqueJenisIkan = ""
-                for (logbook in logbooks.sortedByDescending { it?.waktuPenangkapan }) {
+                for (logbook in (logbooks ?: emptyList()).sortedByDescending { it?.waktuPenangkapan }) {
                     if (logbook != null) {
                         if (logbook.jenisIkan != uniqueJenisIkan) {
                             uniqueRecentCatchList.add(logbook)
@@ -91,6 +92,10 @@ fun RecentCatches(
                 }
 
                 item { Spacer(modifier = Modifier.width(MaterialTheme.spacing.medium)) }
+                items(count = sessionCatches.size, key = { "s${sessionCatches[it].id}" }) { index ->
+                    SessionCatchItem(sessionCatches[index])
+                    Spacer(modifier = Modifier.width(MaterialTheme.spacing.extraSmall + MaterialTheme.spacing.small))
+                }
                 items(count = uniqueRecentCatchList.size, key = { it }) { index ->
                     CatchItem(
                         logbook = uniqueRecentCatchList[index],

@@ -73,7 +73,7 @@ constructor(
                 // Les conditions du jour partent de la fiche du spot, sans la modifier.
                 val clarity = if (p.touched) p.clarity else spot?.clarity?.takeIf { it.isNotBlank() }
                 val current = if (p.touched) p.current else spot?.current?.takeIf { it.isNotBlank() }
-                val lures = equipment.filter { it.category == EquipmentCategory.LEURRES.name }
+                val lures = equipment.filter { it.category == EquipmentCategory.LEURRES.name && it.quantity > 0 }
                 val rods = equipment.filter { it.category == EquipmentCategory.CANNES.name }
                 val rod = rods.firstOrNull { it.id == p.rodId } ?: rods.singleOrNull()
                 val rs = rod?.let { runCatching { JSONObject(it.specs) }.getOrNull() }
