@@ -55,11 +55,11 @@ fun RecentCatches(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Recent Catches",
+                text = "Dernières prises",
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                 modifier = Modifier.weight(1f),
             )
-            FishTextButton(text = "View all", onClick = { onViewAllClick(logbooks) })
+            FishTextButton(text = "Tout voir", onClick = { onViewAllClick(logbooks) })
         }
         LazyRow(
             modifier = Modifier.fillMaxWidth().animateContentSize(),
@@ -120,7 +120,7 @@ fun RecentCatches(
                         )
                         Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
                         Text(
-                            text = "No recent catches",
+                            text = "Aucune prise récente",
                             style =
                                 MaterialTheme.typography.titleSmall.copy(
                                     fontWeight = FontWeight.SemiBold

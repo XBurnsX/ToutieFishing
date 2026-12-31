@@ -54,7 +54,7 @@ fun <T> FishUploadImage(
         AnimatedVisibility(visible = image == null) {
             Icon(
                 imageVector = Icons.Outlined.AddPhotoAlternate,
-                contentDescription = "Add a photo",
+                contentDescription = "Ajouter une photo",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(MaterialTheme.spacing.extraLarge),
             )

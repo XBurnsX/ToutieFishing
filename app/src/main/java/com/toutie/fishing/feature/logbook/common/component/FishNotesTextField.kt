@@ -60,7 +60,7 @@ fun FishNotesTextField(
                         keyboardController?.hide()
                     },
                     content = {
-                        Icon(imageVector = Icons.Outlined.Cancel, contentDescription = "Clear")
+                        Icon(imageVector = Icons.Outlined.Cancel, contentDescription = "Effacer")
                     },
                 )
             }

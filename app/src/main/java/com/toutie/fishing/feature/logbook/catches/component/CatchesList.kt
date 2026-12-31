@@ -45,6 +45,7 @@ fun CatchesList(
     logbooks: List<Logbook?>?,
     isLoading: Boolean,
     onItemClick: (logbook: Logbook?) -> Unit,
+    sessionRows: List<com.toutie.fishing.feature.session.CatchRow> = emptyList(),
     onMoreClick: (logbook: Logbook?) -> Unit,
 ) {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -54,7 +55,7 @@ fun CatchesList(
             }
         }
 
-        if (!isLoading && logbooks.isNullOrEmpty()) {
+        if (!isLoading && logbooks.isNullOrEmpty() && sessionRows.isEmpty()) {
             Column(
                 modifier = Modifier.fillMaxSize().padding(top = 56.dp),
                 verticalArrangement = Arrangement.Center,
@@ -68,7 +69,7 @@ fun CatchesList(
                 )
                 Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
                 Text(
-                    text = "No catches yet",
+                    text = "Aucune prise pour le moment",
                     style =
                         MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                     modifier = Modifier.fillMaxWidth(),
@@ -94,6 +95,15 @@ fun CatchesList(
                     onFilter = onFilter,
                     isFilterActive = isFilterActive,
                 )
+            }
+            if (sessionRows.isNotEmpty()) {
+                item { Spacer(Modifier.height(12.dp)) }
+                items(count = sessionRows.size, key = { "s${sessionRows[it].id}" }) { i ->
+                    com.toutie.fishing.feature.session.SessionCatchItem(
+                        sessionRows[i],
+                        Modifier.padding(horizontal = MaterialTheme.spacing.medium).padding(bottom = 8.dp),
+                    )
+                }
             }
             if (!isLoading && !logbooks.isNullOrEmpty()) {
                 item {

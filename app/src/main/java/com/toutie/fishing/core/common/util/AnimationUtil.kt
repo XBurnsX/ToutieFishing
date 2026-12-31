@@ -98,10 +98,12 @@ fun NavGraphBuilder.slideContainerAnimationComposable(
 
 fun NavGraphBuilder.slideHorizontallyAnimationComposable(
     route: String,
+    arguments: List<androidx.navigation.NamedNavArgument> = emptyList(),
     content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit,
 ) {
     this.composable(
         route = route,
+        arguments = arguments,
         enterTransition = {
             slideInHorizontally(animationSpec = tween(500)) { it } +
                 fadeIn(animationSpec = tween(500))

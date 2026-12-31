@@ -1,8 +1,8 @@
 package com.toutie.fishing.feature.logbook.catches
 
 enum class SortBy(val value: String) {
-    LATEST("Latest"),
-    OLDEST("Oldest"),
-    FISH_NAME("Fish name"),
-    LOCATION("Location"),
+    LATEST("Plus récentes"),
+    OLDEST("Plus anciennes"),
+    FISH_NAME("Nom du poisson"),
+    LOCATION("Localisation"),
 }

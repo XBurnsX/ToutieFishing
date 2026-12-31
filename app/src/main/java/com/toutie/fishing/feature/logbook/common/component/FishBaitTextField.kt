@@ -65,7 +65,7 @@ fun FishBaitTextField(
                 onValueChange(it)
                 expanded = true
             },
-            label = "Bait / Lure",
+            label = "Appât / Leurre",
             leadingIcon = { Icon(imageVector = Icons.Outlined.SetMeal, contentDescription = null) },
             trailingIcon = {
                 AnimatedTextFieldTrailingIcon(visible = value.isNotEmpty() && isFocused) {
@@ -75,7 +75,7 @@ fun FishBaitTextField(
                             keyboardController?.hide()
                         },
                         content = {
-                            Icon(imageVector = Icons.Outlined.Cancel, contentDescription = "Clear")
+                            Icon(imageVector = Icons.Outlined.Cancel, contentDescription = "Effacer")
                         },
                     )
                 }

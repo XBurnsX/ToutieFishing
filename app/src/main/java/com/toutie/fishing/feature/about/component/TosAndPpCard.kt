@@ -26,7 +26,7 @@ fun TosAndPpCard(modifier: Modifier = Modifier, onTosClick: () -> Unit, onPpClic
             Arrangement.spacedBy(MaterialTheme.spacing.small + MaterialTheme.spacing.extraSmall),
     ) {
         Text(
-            text = "Source Code",
+            text = "Code source",
             style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.alpha(0.75f),
         )
@@ -35,7 +35,7 @@ fun TosAndPpCard(modifier: Modifier = Modifier, onTosClick: () -> Unit, onPpClic
             CardItem(
                 image = Icons.Outlined.Description,
                 imageSize = 24.dp,
-                title = "Terms of Service",
+                title = "Conditions d'utilisation",
                 description =
                     "https://github.com/harissabil/Fishlog/blob/main/docs/terms-of-service.md",
                 modifier = Modifier.clickable { onTosClick() },
@@ -43,7 +43,7 @@ fun TosAndPpCard(modifier: Modifier = Modifier, onTosClick: () -> Unit, onPpClic
             CardItem(
                 image = Icons.Outlined.Policy,
                 imageSize = 24.dp,
-                title = "Privacy Policy",
+                title = "Politique de confidentialité",
                 description =
                     "https://github.com/harissabil/Fishlog/blob/main/docs/privacy-policy.md",
                 modifier = Modifier.clickable { onPpClick() },

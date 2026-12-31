@@ -47,6 +47,8 @@ fun CatchesScreen(
     val isLoading by viewModel.isLoading.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val logbooks by viewModel.filteredLogbooks.collectAsState()
+    val sessionVm: com.toutie.fishing.feature.session.SessionCatchesViewModel = hiltViewModel()
+    val sessionRows by sessionVm.rows.collectAsState()
 
     val moreOptionBottomSheetState = rememberModalBottomSheetState()
     var showMoreOptionBottomSheet by rememberSaveable { mutableStateOf(false) }
@@ -77,6 +79,7 @@ fun CatchesScreen(
         isLoading = isLoading,
         query = searchQuery,
         logbooks = logbooks,
+        sessionRows = sessionRows,
         listState = listState,
         onEvent = { event ->
             when (event) {
@@ -168,6 +171,7 @@ fun CatchesContent(
     isLoading: Boolean,
     query: String,
     logbooks: List<Logbook?>?,
+    sessionRows: List<com.toutie.fishing.feature.session.CatchRow> = emptyList(),
     listState: LazyListState,
     onEvent: (CatchesEvent) -> Unit,
     onItemClick: (logbook: Logbook?) -> Unit,
@@ -193,11 +197,11 @@ fun CatchesContent(
             onDismissRequest = onDismissRequest,
             onConfirmation = { onEvent(CatchesEvent.DeleteLogbook) },
             isDestructiveType = true,
-            dialogTitle = "Delete catch",
+            dialogTitle = "Supprimer la prise",
             dialogText =
-                "This action cannot be undone. Are you sure you want to delete this catch?",
-            confirmText = "Delete",
-            dismissText = "Cancel",
+                "Impossible de revenir en arrière. Supprimer cette prise?",
+            confirmText = "Supprimer",
+            dismissText = "Annuler",
             icon = Icons.Outlined.DeleteForever,
         )
     }
@@ -240,6 +244,7 @@ fun CatchesContent(
         isLoading = isLoading,
         onItemClick = onItemClick,
         onMoreClick = { onEvent(CatchesEvent.MoreOption(it!!)) },
+        sessionRows = sessionRows,
     )
 }
 

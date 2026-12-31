@@ -1,0 +1,41 @@
+package com.toutie.fishing.core.local.db
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface SessionDao {
+    @Query("SELECT * FROM sessions WHERE endedAt IS NULL ORDER BY startedAt DESC LIMIT 1")
+    fun observeActive(): Flow<SessionEntity?>
+
+    @Query("SELECT * FROM sessions WHERE id = :id") fun observe(id: Long): Flow<SessionEntity?>
+
+    @Insert suspend fun insert(item: SessionEntity): Long
+
+    @Update suspend fun update(item: SessionEntity)
+
+    @Query("SELECT * FROM session_catches WHERE sessionId = :id ORDER BY at ASC")
+    fun observeCatches(id: Long): Flow<List<SessionCatchEntity>>
+
+    @Query("SELECT * FROM session_catches ORDER BY at DESC")
+    fun observeAllCatches(): Flow<List<SessionCatchEntity>>
+
+    @Query("SELECT * FROM session_lure_uses ORDER BY startedAt ASC")
+    fun observeAllUses(): Flow<List<SessionLureUseEntity>>
+
+    @Query("SELECT * FROM sessions") fun observeAllSessions(): Flow<List<SessionEntity>>
+
+    @Insert suspend fun insertCatch(item: SessionCatchEntity): Long
+
+    @Query("DELETE FROM session_catches WHERE id = :id") suspend fun deleteCatch(id: Long)
+
+    @Query("SELECT * FROM session_lure_uses WHERE sessionId = :id ORDER BY startedAt ASC")
+    fun observeUses(id: Long): Flow<List<SessionLureUseEntity>>
+
+    @Insert suspend fun insertUse(item: SessionLureUseEntity): Long
+
+    @Update suspend fun updateUse(item: SessionLureUseEntity)
+}

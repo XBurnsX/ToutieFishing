@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import timber.log.Timber
 
@@ -45,7 +46,12 @@ constructor(
     private val locationHelper: LocationHelper,
     private val getLogbooks: GetLogbooks,
     private val scoreRepository: ScoreRepository,
+    private val weatherHolder: com.toutie.fishing.feature.session.CurrentWeatherHolder,
+    sessionDao: com.toutie.fishing.core.local.db.SessionDao,
 ) : ViewModel() {
+    val activeSession: StateFlow<com.toutie.fishing.core.local.db.SessionEntity?> =
+        sessionDao.observeActive().stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5000), null)
+
     private val _scoreState = MutableStateFlow(ScoreUiState())
     val scoreState: StateFlow<ScoreUiState> = _scoreState.asStateFlow()
 
@@ -90,7 +96,7 @@ constructor(
                 is Resource.Error -> {
                     Timber.e("Error: ${response.message}")
                     _eventFlow.emit(
-                        UIEvent.ShowSnackbar(response.message ?: "Something went wrong")
+                        UIEvent.ShowSnackbar(response.message ?: "Quelque chose a mal tourné")
                     )
                 }
 
@@ -144,13 +150,14 @@ constructor(
                     is Resource.Error -> {
                         _weatherState.value = _weatherState.value.copy(isLoading = false)
                         _state.value = _state.value.copy(isLoading = false)
-                        _eventFlow.emit(UIEvent.ShowSnackbar(it.message ?: "Something went wrong"))
+                        _eventFlow.emit(UIEvent.ShowSnackbar(it.message ?: "Quelque chose a mal tourné"))
                     }
 
                     is Resource.Success -> {
                         Timber.tag("HomeViewModel").d("Weather: ${it.data}")
                         _weatherState.value =
                             _weatherState.value.copy(weather = it.data, isLoading = false)
+                        weatherHolder.set(it.data)
                         _state.value = _state.value.copy(isLoading = false)
                     }
                 }
@@ -205,7 +212,7 @@ constructor(
         val task: Task<LocationSettingsResponse> =
             client.checkLocationSettings(builder.build()) // Checksettings with building a request
         task.addOnSuccessListener { locationSettingsResponse ->
-            Timber.tag("Location")
+            Timber.tag("Localisation")
                 .d(
                     "enableLocationRequest: LocationService Already Enabled $locationSettingsResponse"
                 )

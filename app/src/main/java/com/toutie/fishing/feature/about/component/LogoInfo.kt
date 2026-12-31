@@ -25,11 +25,11 @@ fun LogoInfo(modifier: Modifier = Modifier, appIcon: Drawable, appVersion: Strin
     ) {
         AsyncImage(
             model = appIcon,
-            contentDescription = "App Icon",
+            contentDescription = "Icône de l'app",
             modifier = Modifier.size(98.dp),
         )
         Text(
-            text = "Fishlog",
+            text = "ToutieFishing",
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.SemiBold,
         )

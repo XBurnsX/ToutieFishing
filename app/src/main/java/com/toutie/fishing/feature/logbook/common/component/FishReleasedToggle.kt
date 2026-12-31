@@ -27,7 +27,7 @@ fun FishReleasedToggle(
     onValueChange: (Boolean) -> Unit,
     isInEditMode: Boolean = true,
 ) {
-    val options = listOf("Kept", "Released")
+    val options = listOf("Gardée", "Remises à l'eau")
 
     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().then(modifier)) {
         options.forEachIndexed { index, label ->

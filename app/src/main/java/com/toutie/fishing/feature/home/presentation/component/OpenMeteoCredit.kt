@@ -22,7 +22,7 @@ fun OpenMeteoCredit(onClick: () -> Unit) {
         withStyle(
             style = SpanStyle(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
         ) {
-            append("Weather data provided by ")
+            append("Météo fournie par ")
             withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
                 pushStringAnnotation(tag = openMeteo, annotation = openMeteo)
                 append(openMeteo)

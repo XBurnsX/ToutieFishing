@@ -26,3 +26,85 @@ data class MapEntity(
     val lat: Double?,
     val lon: Double?,
 )
+
+@Entity(tableName = "equipment")
+data class EquipmentEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val category: String,
+    val subcategory: String,
+    val brand: String,
+    val name: String,
+    val color: String,
+    val depth: String,
+    val weightG: Double?,
+    val photoPath: String?,
+    val conditions: String,
+    val species: String,
+    val notes: String,
+    @androidx.room.ColumnInfo(defaultValue = "") val advice: String = "",
+    @androidx.room.ColumnInfo(defaultValue = "") val specs: String = "",
+    val favorite: Boolean,
+    val createdAt: Long,
+)
+
+@Entity(tableName = "spots")
+data class SpotEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val waterType: String,
+    val lat: Double,
+    val lng: Double,
+    val notes: String,
+    val createdAt: Long,
+    @androidx.room.ColumnInfo(defaultValue = "") val species: String = "",
+    @androidx.room.ColumnInfo(defaultValue = "") val current: String = "",
+    @androidx.room.ColumnInfo(defaultValue = "") val clarity: String = "",
+    @androidx.room.ColumnInfo(defaultValue = "") val photos: String = "",
+    @androidx.room.ColumnInfo(defaultValue = "") val analysis: String = "",
+    @androidx.room.ColumnInfo(defaultValue = "") val width: String = "",
+    @androidx.room.ColumnInfo(defaultValue = "") val structure: String = "",
+    @androidx.room.ColumnInfo(defaultValue = "0") val favorite: Boolean = false,
+)
+
+@Entity(tableName = "sessions")
+data class SessionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val spotId: Long?,
+    val spotName: String,
+    val rodId: Long?,
+    val species: String,
+    val startedAt: Long,
+    val endedAt: Long?,
+    val pausedTotalMs: Long,
+    val pausedAt: Long?,
+    val currentLureId: Long?,
+    @androidx.room.ColumnInfo(defaultValue = "") val sky: String = "",
+    val tempC: Double? = null,
+    val windKmh: Double? = null,
+    val pressureHpa: Double? = null,
+)
+
+@Entity(tableName = "session_catches")
+data class SessionCatchEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val sessionId: Long,
+    val at: Long,
+    val species: String,
+    val lureId: Long?,
+    val lengthCm: Double? = null,
+    val weightLb: Double? = null,
+    val released: Boolean? = null,
+    @androidx.room.ColumnInfo(defaultValue = "") val place: String = "",
+    @androidx.room.ColumnInfo(defaultValue = "") val note: String = "",
+    val lat: Double? = null,
+    val lng: Double? = null,
+)
+
+@Entity(tableName = "session_lure_uses")
+data class SessionLureUseEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val sessionId: Long,
+    val lureId: Long,
+    val startedAt: Long,
+    val pausedMs: Long = 0,
+)

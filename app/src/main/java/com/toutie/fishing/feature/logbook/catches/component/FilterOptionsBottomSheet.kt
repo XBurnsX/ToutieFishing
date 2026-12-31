@@ -58,7 +58,7 @@ fun FilterOptionsBottomSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Filter",
+                    text = "Filtrer",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -66,14 +66,14 @@ fun FilterOptionsBottomSheet(
                     onClick = { localState = FilterState() },
                     enabled = localState.isActive,
                 ) {
-                    Text(text = "Reset")
+                    Text(text = "Réinitialiser")
                 }
             }
 
             Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
 
             Text(
-                text = "Status",
+                text = "Statut",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -99,7 +99,7 @@ fun FilterOptionsBottomSheet(
                 Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
 
                 Text(
-                    text = "Bait",
+                    text = "Appât",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -135,7 +135,7 @@ fun FilterOptionsBottomSheet(
 
             FishButton(
                 modifier = Modifier.fillMaxWidth(),
-                text = "Apply",
+                text = "Appliquer",
                 onClick = { onApply(localState) },
             )
         }

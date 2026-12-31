@@ -61,7 +61,7 @@ fun SettingsSection(
                 DropdownMenuItem(
                     text = {
                         Text(
-                            text = "System Default",
+                            text = "Système",
                             style = MaterialTheme.typography.bodyLarge,
                             modifier =
                                 Modifier.padding(horizontal = MaterialTheme.spacing.extraSmall),
@@ -75,7 +75,7 @@ fun SettingsSection(
                 DropdownMenuItem(
                     text = {
                         Text(
-                            text = "Light",
+                            text = "Clair",
                             style = MaterialTheme.typography.bodyLarge,
                             modifier =
                                 Modifier.padding(horizontal = MaterialTheme.spacing.extraSmall),
@@ -89,7 +89,7 @@ fun SettingsSection(
                 DropdownMenuItem(
                     text = {
                         Text(
-                            text = "Dark",
+                            text = "Sombre",
                             style = MaterialTheme.typography.bodyLarge,
                             modifier =
                                 Modifier.padding(horizontal = MaterialTheme.spacing.extraSmall),
@@ -106,11 +106,11 @@ fun SettingsSection(
                 modifier = Modifier.animateContentSize(),
                 icon =
                     when (themeValue) {
-                        "Dark" -> {
+                        "Sombre" -> {
                             Icons.Outlined.DarkMode
                         }
 
-                        "Light" -> {
+                        "Clair" -> {
                             Icons.Outlined.LightMode
                         }
 
@@ -122,7 +122,7 @@ fun SettingsSection(
                             }
                         }
                     },
-                title = "Theme",
+                title = "Thème",
                 value = themeValue,
                 onCLick = { themeMenu = true },
             )
@@ -167,26 +167,26 @@ fun SettingsSection(
 
             //            SettingItem(
             //                icon = Icons.Outlined.SmartToy,
-            //                title = "AI Language",
+            //                title = "Langue de l'IA",
             //                value = aiLanguageValue,
             //                onCLick = { aiLanguageMenu = true }
             //            )
         }
         SettingItem(
             icon = Icons.Outlined.WorkspacePremium,
-            title = "Plan",
+            title = "Forfait",
             value = planValue,
             onCLick = onPlanClick,
         )
         SettingItem(
             icon = Icons.Outlined.Download,
-            title = "Export My Data",
-            value = "CSV and photos (.zip)",
+            title = "Exporter mes données",
+            value = "CSV et photos (.zip)",
             onCLick = onExportDataClick,
         )
         SettingItem(
             icon = Icons.Outlined.Info,
-            title = "About",
+            title = "À propos",
             value = aboutValue,
             onCLick = onAboutClick,
         )
@@ -200,11 +200,11 @@ private fun SettingsSectionPreview() {
     ToutieFishingTheme {
         Surface {
             SettingsSection(
-                themeValue = "System default",
+                themeValue = "Système",
                 onThemeClick = {},
                 aiLanguageValue = "English",
                 onAILanguageClick = {},
-                planValue = "Free (2/5 logs this month)",
+                planValue = "Aucune limite",
                 onPlanClick = {},
                 onExportDataClick = {},
                 aboutValue = "Version 2.0.0",

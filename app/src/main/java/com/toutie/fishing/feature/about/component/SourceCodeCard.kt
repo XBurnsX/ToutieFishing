@@ -24,7 +24,7 @@ fun SourceCodeCard(modifier: Modifier = Modifier, onClick: () -> Unit) {
             Arrangement.spacedBy(MaterialTheme.spacing.small + MaterialTheme.spacing.extraSmall),
     ) {
         Text(
-            text = "Source Code",
+            text = "Code source",
             style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.alpha(0.75f),
         )

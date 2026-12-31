@@ -99,7 +99,7 @@ fun ViewAllRecentCatches(
                             )
                             Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
                             Text(
-                                text = "No recent catches",
+                                text = "Aucune prise récente",
                                 style =
                                     MaterialTheme.typography.titleSmall.copy(
                                         fontWeight = FontWeight.SemiBold

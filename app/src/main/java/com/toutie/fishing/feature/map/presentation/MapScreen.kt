@@ -19,6 +19,8 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import com.google.android.gms.maps.model.LatLng
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -42,7 +45,13 @@ import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.MapsComposeExperimentalApi
 import com.google.maps.android.compose.clustering.Clustering
 import com.google.maps.android.compose.rememberCameraPositionState
+import com.google.maps.android.compose.Marker
+import com.google.maps.android.compose.rememberMarkerState
+import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.toutie.fishing.R
+import com.toutie.fishing.core.local.db.SpotEntity
+import com.toutie.fishing.feature.spots.SpotEditor
+import com.toutie.fishing.feature.spots.SpotViewModel
 import com.toutie.fishing.core.common.theme.spacing
 import com.toutie.fishing.feature.logbook.catches.component.FilterOptionsBottomSheet
 import com.toutie.fishing.feature.logbook.catches.component.FishSearchBar
@@ -52,7 +61,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import timber.log.Timber
 
-private const val MY_LOCATION_ZOOM = 15f
+private const val MY_LOCATION_ZOOM = 14f
 private const val BOUNDS_PADDING_PX = 150
 
 @OptIn(MapsComposeExperimentalApi::class, ExperimentalMaterial3Api::class)
@@ -67,13 +76,52 @@ fun MapScreen(
     val selectedFilterState by viewModel.filterState.collectAsState()
     val availableBaits by viewModel.availableBaits.collectAsState()
 
+    val spotViewModel: SpotViewModel = hiltViewModel()
+    val spots by spotViewModel.spots.collectAsState()
+    var newSpotAt by remember { mutableStateOf<LatLng?>(null) }
+    var selectedSpot by remember { mutableStateOf<SpotEntity?>(null) }
+    var spotMenu by remember { mutableStateOf<SpotEntity?>(null) }
+    var catchSpot by remember { mutableStateOf<SpotEntity?>(null) }
+    val catchesVm: com.toutie.fishing.feature.session.SessionCatchesViewModel = hiltViewModel()
+    val allCatches by catchesVm.rows.collectAsState()
+    val dotDensity = LocalContext.current.resources.displayMetrics.density
+    val spotCatches = catchSpot?.let { sp -> allCatches.filter { it.spotId == sp.id && it.lat != null && it.lng != null } }.orEmpty()
+
     val scope = rememberCoroutineScope()
 
     val filterOptionsBottomSheetState = rememberModalBottomSheetState()
     var showFilterOptionsBottomSheet by rememberSaveable { mutableStateOf(false) }
 
     val context = LocalContext.current
-    val cameraPositionState = rememberCameraPositionState()
+    val mapPrefs = remember { context.getSharedPreferences("map_state", android.content.Context.MODE_PRIVATE) }
+    val hasSavedCamera = remember { mapPrefs.contains("lat") }
+    val cameraPositionState =
+        rememberCameraPositionState {
+            if (mapPrefs.contains("lat")) {
+                position =
+                    com.google.android.gms.maps.model.CameraPosition.fromLatLngZoom(
+                        LatLng(
+                            mapPrefs.getFloat("lat", 0f).toDouble(),
+                            mapPrefs.getFloat("lng", 0f).toDouble(),
+                        ),
+                        mapPrefs.getFloat("zoom", MY_LOCATION_ZOOM),
+                    )
+            }
+        }
+
+    // Sauvegarde la position de la carte quand elle s'arrete de bouger.
+    LaunchedEffect(cameraPositionState.isMoving) {
+        if (!cameraPositionState.isMoving) {
+            val pos = cameraPositionState.position
+            if (pos.zoom > 3f) {
+                mapPrefs.edit()
+                    .putFloat("lat", pos.target.latitude.toFloat())
+                    .putFloat("lng", pos.target.longitude.toFloat())
+                    .putFloat("zoom", pos.zoom)
+                    .apply()
+            }
+        }
+    }
 
     fun hasLocationPermission() =
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
@@ -109,7 +157,7 @@ fun MapScreen(
 
     val properties =
         MapProperties(
-            mapStyleOptions = MapStyleOptions.loadRawResourceStyle(context, R.raw.map_style),
+            mapType = com.google.maps.android.compose.MapType.SATELLITE,
             isMyLocationEnabled = hasLocationPermission,
         )
     val uiSettings =
@@ -118,6 +166,11 @@ fun MapScreen(
             myLocationButtonEnabled = false,
             mapToolbarEnabled = false,
         )
+
+    // Ouvre la carte directement sur la position de l'utilisateur (pas la vue du monde entier).
+    LaunchedEffect(key1 = hasLocationPermission) {
+        if (hasLocationPermission && !hasSavedCamera) viewModel.onEvent(MapEvent.RecenterToMyLocation)
+    }
 
     LaunchedEffect(key1 = Unit) {
         viewModel.eventFlow.collectLatest { event ->
@@ -183,13 +236,97 @@ fun MapScreen(
         )
     }
 
+    spotMenu?.let { sp ->
+        val n = allCatches.count { it.spotId == sp.id && it.lat != null && it.lng != null }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { spotMenu = null },
+            title = { androidx.compose.material3.Text(sp.name) },
+            text = {
+                androidx.compose.material3.Text(
+                    if (n == 0) "Aucune prise placée sur la carte pour ce spot."
+                    else "$n prise(s) placée(s) sur la carte pour ce spot."
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        catchSpot = sp
+                        spotMenu = null
+                    }
+                ) {
+                    androidx.compose.material3.Text("Voir les prises sur la carte")
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        selectedSpot = sp
+                        spotMenu = null
+                    }
+                ) {
+                    androidx.compose.material3.Text("Fiche du spot")
+                }
+            },
+        )
+    }
+
+    LaunchedEffect(catchSpot, spotCatches.size) {
+        val sp = catchSpot ?: return@LaunchedEffect
+        val pts = spotCatches.map { LatLng(it.lat!!, it.lng!!) } + LatLng(sp.lat, sp.lng)
+        if (pts.size == 1) {
+            cameraPositionState.animate(com.google.android.gms.maps.CameraUpdateFactory.newLatLngZoom(pts[0], 17f))
+        } else {
+            val b = com.google.android.gms.maps.model.LatLngBounds.builder()
+            pts.forEach { b.include(it) }
+            runCatching { cameraPositionState.animate(com.google.android.gms.maps.CameraUpdateFactory.newLatLngBounds(b.build(), 160)) }
+                .onFailure { cameraPositionState.animate(com.google.android.gms.maps.CameraUpdateFactory.newLatLngZoom(LatLng(sp.lat, sp.lng), 17f)) }
+        }
+    }
+
+    if (newSpotAt != null || selectedSpot != null) {
+        SpotEditor(
+            viewModel = spotViewModel,
+            spot = selectedSpot,
+            at = newSpotAt,
+            onClose = {
+                newSpotAt = null
+                selectedSpot = null
+            },
+        )
+    }
+
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         GoogleMap(
             modifier = Modifier.fillMaxSize(),
             cameraPositionState = cameraPositionState,
             properties = properties,
             uiSettings = uiSettings,
+            onMapLongClick = { latLng -> newSpotAt = latLng },
         ) {
+            spots.forEach { spot ->
+                Marker(
+                    state = rememberMarkerState(key = "spot-${spot.id}", position = LatLng(spot.lat, spot.lng)),
+                    title = spot.name,
+                    snippet = spot.waterType,
+                    icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_AZURE),
+                    zIndex = com.toutie.fishing.feature.map.Z_SPOT,
+                    onClick = {
+                        spotMenu = spot
+                        true
+                    },
+                )
+            }
+            val dot = remember { com.toutie.fishing.feature.map.catchDot(dotDensity) }
+            spotCatches.forEach { c ->
+                Marker(
+                    state = rememberMarkerState(key = "catch-${c.id}", position = LatLng(c.lat!!, c.lng!!)),
+                    title = c.species,
+                    snippet = listOfNotNull(c.lengthCm?.let { "${if (it % 1.0 == 0.0) it.toInt() else it} cm" }, c.lureName.takeIf { it.isNotBlank() }, c.place.takeIf { it.isNotBlank() }).joinToString(" · "),
+                    icon = dot,
+                    anchor = androidx.compose.ui.geometry.Offset(0.5f, 0.5f),
+                    zIndex = com.toutie.fishing.feature.map.Z_CATCH,
+                )
+            }
             Clustering(
                 items = pins,
                 onClusterItemClick = { pin ->
@@ -213,6 +350,35 @@ fun MapScreen(
             isFilterActive = selectedFilterState.isActive,
         )
 
+        catchSpot?.let { sp ->
+            androidx.compose.material3.Surface(
+                modifier = Modifier.align(Alignment.BottomStart).padding(start = MaterialTheme.spacing.medium, bottom = MaterialTheme.spacing.medium).fillMaxWidth(0.68f),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+                onClick = { catchSpot = null },
+            ) {
+                androidx.compose.material3.Text(
+                    "${sp.name}: ${spotCatches.size} prise(s)\nToucher pour masquer",
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+
+        if (spots.isEmpty()) {
+            androidx.compose.material3.Surface(
+                modifier = Modifier.align(Alignment.BottomStart).padding(MaterialTheme.spacing.medium),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+            ) {
+                androidx.compose.material3.Text(
+                    "Appuie longtemps sur la carte pour ajouter un spot",
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+
         FloatingActionButton(
             modifier = Modifier.align(Alignment.BottomEnd).padding(MaterialTheme.spacing.medium),
             onClick = {
@@ -230,7 +396,7 @@ fun MapScreen(
         ) {
             Icon(
                 imageVector = Icons.Default.MyLocation,
-                contentDescription = "Center on my location",
+                contentDescription = "Centrer sur ma position",
             )
         }
     }

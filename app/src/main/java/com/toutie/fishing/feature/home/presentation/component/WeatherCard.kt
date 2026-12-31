@@ -71,7 +71,7 @@ fun WeatherCard(
     }
 
     var isExpanded by rememberSaveable {
-        mutableStateOf(configuration.densityDpi <= DisplayMetrics.DENSITY_420)
+        mutableStateOf(false)
     }
 
     Box(

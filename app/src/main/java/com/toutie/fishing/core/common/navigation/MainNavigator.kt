@@ -39,6 +39,13 @@ import androidx.navigation.NavController
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
+import com.toutie.fishing.feature.equipment.EquipmentAddScreen
+import com.toutie.fishing.feature.equipment.EquipmentCategory
+import com.toutie.fishing.feature.equipment.EquipmentCategoryScreen
+import com.toutie.fishing.feature.equipment.EquipmentDetailScreen
+import com.toutie.fishing.feature.equipment.EquipmentScreen
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.toutie.fishing.R
@@ -73,23 +80,23 @@ fun MainNavigator() {
             BottomNavigationItem(
                 selectedIcon = Icons.Filled.Home,
                 unselectedIcon = Icons.Outlined.Home,
-                text = "Home",
+                text = "Accueil",
             ),
-            BottomNavigationItem(
-                selectedIcon = Icons.Filled.Phishing,
-                unselectedIcon = Icons.Outlined.Phishing,
-                text = "Catches",
-            ),
-            BottomNavigationItem(selectedIcon = null, unselectedIcon = null, text = null),
             BottomNavigationItem(
                 selectedIcon = Icons.Filled.Map,
                 unselectedIcon = Icons.Outlined.Map,
-                text = "Map",
+                text = "Carte",
+            ),
+            BottomNavigationItem(selectedIcon = null, unselectedIcon = null, text = null),
+            BottomNavigationItem(
+                selectedIcon = Icons.Filled.Phishing,
+                unselectedIcon = Icons.Outlined.Phishing,
+                text = "Prises",
             ),
             BottomNavigationItem(
                 selectedIcon = Icons.Filled.Person,
                 unselectedIcon = Icons.Outlined.Person,
-                text = "Profile",
+                text = "Profil",
             ),
         )
     }
@@ -101,9 +108,16 @@ fun MainNavigator() {
     selectedItem =
         when (currentRoute) {
             Route.HomeScreen.route -> 0
-            Route.CatchesScreen.route -> 1
-            Route.MapScreen.route -> 3
-            Route.ProfileScreen.route -> 4
+            Route.MapScreen.route -> 1
+            Route.CatchesScreen.route -> 3
+            Route.ProfileScreen.route,
+            Route.StatsScreen.route,
+            Route.SpotsScreen.route,
+            Route.SpotDetailScreen.route,
+            Route.EquipmentScreen.route,
+            Route.EquipmentCategoryScreen.route,
+            Route.EquipmentAddScreen.route,
+            Route.EquipmentDetailScreen.route -> 4
             else -> 0
         }
 
@@ -114,6 +128,8 @@ fun MainNavigator() {
             Route.CatchDetailScreen.route -> false
             Route.AddCatchScreen.route -> false
             Route.AboutScreen.route -> false
+            Route.EquipmentAddScreen.route -> false
+            Route.EquipmentDetailScreen.route -> false
             else -> true
         }
 
@@ -147,10 +163,7 @@ fun MainNavigator() {
                 onBackClick = scaffoldViewState.onBackClick,
                 onActionClick = scaffoldViewState.onActionClick,
                 scrollBehavior = scrollBehavior,
-                containerColor =
-                    if (isTopAppBarElevated)
-                        MaterialTheme.colorScheme.surfaceColorAtElevation(10.dp)
-                    else null,
+                containerColor = null,
             )
         },
         bottomBar = {
@@ -161,14 +174,14 @@ fun MainNavigator() {
                     onItemClick = { index ->
                         when (index) {
                             0 -> navigateToTab(navController, Route.HomeScreen.route)
-                            1 -> {
+                            1 -> navigateToTab(navController, Route.MapScreen.route)
+
+                            3 -> {
                                 navigateToTab(navController, Route.CatchesScreen.route)
                                 if (currentRoute == Route.CatchesScreen.route) {
                                     scope.launch { catchesListState.animateScrollToItem(0) }
                                 }
                             }
-
-                            3 -> navigateToTab(navController, Route.MapScreen.route)
                             4 -> navigateToTab(navController, Route.ProfileScreen.route)
                         }
                     },
@@ -187,13 +200,16 @@ fun MainNavigator() {
                 LaunchedEffect(key1 = Unit) {
                     scaffoldViewState =
                         ScaffoldViewState(
-                            topAppBarTitle = "Home",
+                            topAppBarTitle = "Accueil",
                             navigationIcon = R.drawable.ic_launcher_foreground,
                             onBackClick = null,
                         )
                 }
                 HomeScreen(
                     snackbarHostState = snackbarHostState,
+                    onStartFishing = { activeId ->
+                        navController.navigate(if (activeId != null) "activeSession/$activeId" else Route.SessionScreen.route)
+                    },
                     onNavigateToDetail = { toDetailState ->
                         navigateToDetail(navController, toDetailState)
                     },
@@ -203,7 +219,7 @@ fun MainNavigator() {
                 LaunchedEffect(key1 = Unit) {
                     scaffoldViewState =
                         ScaffoldViewState(
-                            topAppBarTitle = "Catches",
+                            topAppBarTitle = "Prises",
                             navigationIcon = null,
                             onBackClick = null,
                         )
@@ -222,7 +238,7 @@ fun MainNavigator() {
                 LaunchedEffect(key1 = Unit) {
                     scaffoldViewState =
                         ScaffoldViewState(
-                            topAppBarTitle = "Add Catch",
+                            topAppBarTitle = "Ajouter une prise",
                             navigationIcon = null,
                             onBackClick = {
                                 if (navController.canGoBack) {
@@ -241,7 +257,7 @@ fun MainNavigator() {
                 LaunchedEffect(key1 = Unit) {
                     scaffoldViewState =
                         ScaffoldViewState(
-                            topAppBarTitle = "Map",
+                            topAppBarTitle = "Carte",
                             navigationIcon = null,
                             onBackClick = null,
                         )
@@ -259,7 +275,7 @@ fun MainNavigator() {
                 LaunchedEffect(key1 = Unit) {
                     scaffoldViewState =
                         ScaffoldViewState(
-                            topAppBarTitle = "Profile",
+                            topAppBarTitle = "Profil",
                             navigationIcon = null,
                             onBackClick = null,
                             onActionClick = { viewModel.onEvent(ProfileEvent.ShowMoreOption(true)) },
@@ -269,6 +285,9 @@ fun MainNavigator() {
                     viewModel = viewModel,
                     snackbarHostState = snackbarHostState,
                     onAboutClick = { navController.navigate(Route.AboutScreen.route) },
+                    onEquipmentClick = { navController.navigate(Route.EquipmentScreen.route) },
+                    onStatsClick = { navController.navigate(Route.StatsScreen.route) },
+                    onSpotsClick = { navController.navigate(Route.SpotsScreen.route) },
                 )
             }
             slideHorizontallyAnimationComposable(route = Route.CatchDetailScreen.route) {
@@ -287,18 +306,18 @@ fun MainNavigator() {
                                 ?.savedStateHandle
                                 ?.clearSavedStateProvider(TO_DETAIL_STATE)
                         },
-                        dialogTitle = "Discard changes",
-                        dialogText = "If you go back, your changes will be lost.",
+                        dialogTitle = "Abandonner les changements",
+                        dialogText = "Si tu retournes en arrière, tes changements seront perdus.",
                         isDestructiveType = true,
-                        confirmText = "Discard",
-                        dismissText = "Keep",
+                        confirmText = "Abandonner",
+                        dismissText = "Garder",
                     )
                 }
 
                 LaunchedEffect(key1 = state.isInEditMode) {
                     scaffoldViewState =
                         ScaffoldViewState(
-                            topAppBarTitle = "Detail Catch",
+                            topAppBarTitle = "Détail de la prise",
                             navigationIcon = null,
                             onBackClick = {
                                 if (state.isInEditMode) openDiscardFishAlertDialog = true
@@ -332,11 +351,153 @@ fun MainNavigator() {
                     }
             }
 
+            slideHorizontallyAnimationComposable(route = Route.SessionScreen.route) {
+                LaunchedEffect(key1 = Unit) {
+                    scaffoldViewState =
+                        ScaffoldViewState(
+                            topAppBarTitle = "Session de pêche",
+                            navigationIcon = null,
+                            onBackClick = { if (navController.canGoBack) navController.navigateUp() },
+                        )
+                }
+                com.toutie.fishing.feature.session.SessionScreen(
+                    onStarted = { id -> navController.navigate("activeSession/$id") { popUpTo(Route.SessionScreen.route) { inclusive = true } } }
+                )
+            }
+
+            slideHorizontallyAnimationComposable(
+                route = Route.ActiveSessionScreen.route,
+                arguments = listOf(navArgument("id") { type = NavType.StringType }),
+            ) {
+                LaunchedEffect(key1 = Unit) {
+                    scaffoldViewState =
+                        ScaffoldViewState(
+                            topAppBarTitle = "Session de pêche",
+                            navigationIcon = null,
+                            onBackClick = { if (navController.canGoBack) navController.navigateUp() },
+                        )
+                }
+                com.toutie.fishing.feature.session.ActiveSessionScreen(
+                    onClose = { navController.popBackStack(Route.HomeScreen.route, false) }
+                )
+            }
+
+            slideHorizontallyAnimationComposable(route = Route.SpotsScreen.route) {
+                LaunchedEffect(key1 = Unit) {
+                    scaffoldViewState =
+                        ScaffoldViewState(
+                            topAppBarTitle = "Mes spots",
+                            navigationIcon = null,
+                            onBackClick = { if (navController.canGoBack) navController.navigateUp() },
+                        )
+                }
+                com.toutie.fishing.feature.spots.SpotsScreen(onOpen = { navController.navigate("spotDetail/$it") })
+            }
+
+            slideHorizontallyAnimationComposable(
+                route = Route.SpotDetailScreen.route,
+                arguments = listOf(navArgument("id") { type = NavType.StringType }),
+            ) {
+                LaunchedEffect(key1 = Unit) {
+                    scaffoldViewState =
+                        ScaffoldViewState(
+                            topAppBarTitle = "Spot",
+                            navigationIcon = null,
+                            onBackClick = { if (navController.canGoBack) navController.navigateUp() },
+                        )
+                }
+                val detailVm = hiltViewModel<com.toutie.fishing.feature.spots.SpotDetailViewModel>()
+                com.toutie.fishing.feature.spots.SpotDetailScreen(
+                    viewModel = detailVm,
+                    onStart = {
+                        detailVm.startHere()
+                        navController.navigate(Route.SessionScreen.route)
+                    },
+                )
+            }
+
+            slideHorizontallyAnimationComposable(route = Route.StatsScreen.route) {
+                LaunchedEffect(key1 = Unit) {
+                    scaffoldViewState =
+                        ScaffoldViewState(
+                            topAppBarTitle = "Mes statistiques",
+                            navigationIcon = null,
+                            onBackClick = { if (navController.canGoBack) navController.navigateUp() },
+                        )
+                }
+                com.toutie.fishing.feature.stats.StatsScreen()
+            }
+
+            slideHorizontallyAnimationComposable(route = Route.EquipmentScreen.route) {
+                LaunchedEffect(key1 = Unit) {
+                    scaffoldViewState =
+                        ScaffoldViewState(
+                            topAppBarTitle = "Mon équipement",
+                            navigationIcon = null,
+                            onBackClick = { if (navController.canGoBack) navController.navigateUp() },
+                        )
+                }
+                EquipmentScreen(
+                    onCategoryClick = { navController.navigate("equipmentCategory/${it.name}") }
+                )
+            }
+
+            slideHorizontallyAnimationComposable(
+                route = Route.EquipmentCategoryScreen.route,
+                arguments = listOf(navArgument("category") { type = NavType.StringType }),
+            ) { entry ->
+                val cat = EquipmentCategory.fromKey(entry.arguments?.getString("category"))
+                LaunchedEffect(key1 = cat) {
+                    scaffoldViewState =
+                        ScaffoldViewState(
+                            topAppBarTitle = cat.label,
+                            navigationIcon = null,
+                            onBackClick = { if (navController.canGoBack) navController.navigateUp() },
+                        )
+                }
+                EquipmentCategoryScreen(
+                    category = cat,
+                    onItemClick = { navController.navigate("equipmentDetail/$it") },
+                    onAddClick = { navController.navigate("equipmentAdd/${cat.name}") },
+                )
+            }
+
+            slideHorizontallyAnimationComposable(
+                route = Route.EquipmentAddScreen.route,
+                arguments = listOf(navArgument("category") { type = NavType.StringType }),
+            ) { entry ->
+                val cat = EquipmentCategory.fromKey(entry.arguments?.getString("category"))
+                LaunchedEffect(key1 = cat) {
+                    scaffoldViewState =
+                        ScaffoldViewState(
+                            topAppBarTitle = cat.newTitle,
+                            navigationIcon = null,
+                            onBackClick = { if (navController.canGoBack) navController.navigateUp() },
+                        )
+                }
+                EquipmentAddScreen(onSaved = { navController.popBackStack() })
+            }
+
+            slideHorizontallyAnimationComposable(
+                route = Route.EquipmentDetailScreen.route,
+                arguments = listOf(navArgument("id") { type = NavType.LongType }),
+            ) {
+                LaunchedEffect(key1 = Unit) {
+                    scaffoldViewState =
+                        ScaffoldViewState(
+                            topAppBarTitle = "Fiche",
+                            navigationIcon = null,
+                            onBackClick = { if (navController.canGoBack) navController.navigateUp() },
+                        )
+                }
+                EquipmentDetailScreen(onDeleted = { navController.popBackStack() })
+            }
+
             slideHorizontallyAnimationComposable(route = Route.AboutScreen.route) {
                 LaunchedEffect(key1 = Unit) {
                     scaffoldViewState =
                         ScaffoldViewState(
-                            topAppBarTitle = "About",
+                            topAppBarTitle = "À propos",
                             navigationIcon = null,
                             onBackClick = {
                                 if (navController.canGoBack) navController.navigateUp()

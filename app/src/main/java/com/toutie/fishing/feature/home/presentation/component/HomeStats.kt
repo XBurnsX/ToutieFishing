@@ -54,10 +54,10 @@ import java.util.Calendar
 import kotlin.math.roundToInt
 
 enum class TimeRange(val label: String) {
-    THIS_WEEK("This week"),
-    THIS_MONTH("This month"),
-    THIS_YEAR("This year"),
-    ALL_TIME("All time"),
+    THIS_WEEK("Semaine"),
+    THIS_MONTH("Mois"),
+    THIS_YEAR("Année"),
+    ALL_TIME("Tout"),
 }
 
 private fun List<Logbook?>?.filterByRange(range: TimeRange): List<Logbook?>? {
@@ -84,6 +84,25 @@ private fun List<Logbook?>?.filterByRange(range: TimeRange): List<Logbook?>? {
         val caughtAt = logbook?.waktuPenangkapan?.toDate()
         caughtAt != null && !caughtAt.before(cutoff)
     }
+}
+
+/** Début de la période choisie, en millisecondes (0 = tout). */
+private fun rangeCutoff(range: TimeRange): Long {
+    if (range == TimeRange.ALL_TIME) return 0L
+    return Calendar.getInstance()
+        .apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            when (range) {
+                TimeRange.THIS_WEEK -> set(Calendar.DAY_OF_WEEK, firstDayOfWeek)
+                TimeRange.THIS_MONTH -> set(Calendar.DAY_OF_MONTH, 1)
+                TimeRange.THIS_YEAR -> set(Calendar.DAY_OF_YEAR, 1)
+                else -> {}
+            }
+        }
+        .timeInMillis
 }
 
 data class LogbookStats(
@@ -144,10 +163,21 @@ private data class StatSpec(
 fun HomeStats(
     modifier: Modifier = Modifier,
     logbooks: List<Logbook?>?,
+    catches: List<com.toutie.fishing.core.local.db.SessionCatchEntity> = emptyList(),
     isLoading: Boolean = false,
 ) {
     var selectedRange by rememberSaveable { mutableStateOf(TimeRange.THIS_WEEK) }
-    val stats = LogbookStats.from(logbooks.filterByRange(selectedRange))
+    val old = LogbookStats.from(logbooks.filterByRange(selectedRange))
+    val cutoff = rangeCutoff(selectedRange)
+    val mine = catches.filter { it.at >= cutoff }
+    val bestCm = mine.mapNotNull { it.lengthCm }.maxOrNull()
+    val bestLb = mine.mapNotNull { it.weightLb }.maxOrNull()
+    val stats =
+        old.copy(
+            totalCatches = old.totalCatches + mine.size,
+            speciesCount = old.speciesCount + mine.map { it.species }.distinct().size,
+            releasedCount = old.releasedCount + mine.count { it.released == true },
+        )
     val gap = MaterialTheme.spacing.small
 
     val specs =
@@ -161,7 +191,7 @@ fun HomeStats(
                     )
                 },
                 value = stats.totalCatches.toString(),
-                label = "Catches",
+                label = "Prises",
                 accent = StatAccent.PRIMARY,
             ),
             StatSpec(
@@ -173,7 +203,7 @@ fun HomeStats(
                     )
                 },
                 value = stats.speciesCount.toString(),
-                label = "Species",
+                label = "Espèces",
                 accent = StatAccent.TERTIARY,
             ),
             StatSpec(
@@ -185,7 +215,7 @@ fun HomeStats(
                     )
                 },
                 value = stats.releasedCount.toString(),
-                label = "Released",
+                label = "Remises",
                 accent = StatAccent.SECONDARY,
             ),
             StatSpec(
@@ -196,32 +226,42 @@ fun HomeStats(
                         modifier = Modifier.size(18.dp),
                     )
                 },
-                value = stats.bestWeight?.let { "${roundToDisplay(it)} kg" } ?: "–",
-                label = "Best catch",
+                value =
+                    stats.bestWeight?.let { "${roundToDisplay(it)} kg" }
+                        ?: bestCm?.let { "${if (it % 1.0 == 0.0) it.toInt() else it} cm" }
+                        ?: bestLb?.let { "${roundToDisplay(it)} lb" }
+                        ?: "–",
+                label = "Meilleure prise",
                 accent = StatAccent.PRIMARY,
             ),
         )
 
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap)) {
-        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+        Row(
+            modifier =
+                Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.spacing.medium),
+            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
+        ) {
             TimeRange.entries.forEach { range ->
-                if (range == TimeRange.entries.first()) {
-                    Spacer(modifier = Modifier.width(MaterialTheme.spacing.medium))
-                } else {
-                    Spacer(modifier = Modifier.width(MaterialTheme.spacing.small))
-                }
                 FilterChip(
+                    modifier = Modifier.weight(1f),
                     selected = selectedRange == range,
                     onClick = { selectedRange = range },
-                    label = { Text(text = range.label) },
+                    label = {
+                        Text(
+                            text = range.label,
+                            maxLines = 1,
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                    },
                 )
             }
-            Spacer(modifier = Modifier.width(MaterialTheme.spacing.medium))
         }
 
         BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
             val columns = if (maxWidth < 360.dp) 2 else 4
-            val tileWidth = (maxWidth - gap * (columns - 1)) / columns
+            val tileWidth = (maxWidth - gap * (columns - 1)) / columns - 1.dp
 
             Box {
                 FlowRow(

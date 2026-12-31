@@ -16,8 +16,8 @@ fun FishAlertDialog(
     isDestructiveType: Boolean = false,
     dialogTitle: String,
     dialogText: String,
-    confirmText: String = "Confirm",
-    dismissText: String = "Dismiss",
+    confirmText: String = "Confirmer",
+    dismissText: String = "Fermer",
     icon: ImageVector? = null,
 ) {
     AlertDialog(

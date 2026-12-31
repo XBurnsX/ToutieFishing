@@ -57,7 +57,7 @@ fun MoreOptionBottomSheet(
                 Icon(imageVector = Icons.Outlined.Edit, contentDescription = null)
                 Spacer(modifier = Modifier.width(MaterialTheme.spacing.medium))
                 Text(
-                    text = "Edit catch",
+                    text = "Modifier la prise",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -75,7 +75,7 @@ fun MoreOptionBottomSheet(
                 Icon(imageVector = Icons.Outlined.Delete, contentDescription = null)
                 Spacer(modifier = Modifier.width(MaterialTheme.spacing.medium))
                 Text(
-                    text = "Delete catch",
+                    text = "Supprimer la prise",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )

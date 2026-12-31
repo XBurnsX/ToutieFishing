@@ -149,7 +149,7 @@ constructor(
     private fun recenterToMyLocation() = viewModelScope.launch {
         val location = locationTracker.getCurrentLocation()
         if (location == null) {
-            _eventFlow.emit(UIEvent.ShowSnackbar("Unable to get current location"))
+            _eventFlow.emit(UIEvent.ShowSnackbar("Impossible d’obtenir la position actuelle"))
             return@launch
         }
         _eventFlow.emit(UIEvent.CenterCamera(LatLng(location.latitude, location.longitude)))
@@ -160,7 +160,7 @@ constructor(
             when (response) {
                 is Resource.Error -> {
                     _eventFlow.emit(
-                        UIEvent.ShowSnackbar(response.message ?: "Something went wrong!")
+                        UIEvent.ShowSnackbar(response.message ?: "Quelque chose a mal tourné!")
                     )
                 }
 
@@ -241,7 +241,7 @@ constructor(
             when (response) {
                 is Resource.Error -> {
                     _eventFlow.emit(
-                        UIEvent.ShowSnackbar(response.message ?: "Something went wrong!")
+                        UIEvent.ShowSnackbar(response.message ?: "Quelque chose a mal tourné!")
                     )
                 }
 

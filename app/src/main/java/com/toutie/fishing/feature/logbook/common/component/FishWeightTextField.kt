@@ -52,7 +52,7 @@ fun FishWeightTextField(
                 onValueChange(it)
             }
         },
-        label = "Weight (kg)",
+        label = "Poids (kg)",
         leadingIcon = {
             Icon(imageVector = Icons.Outlined.MonitorWeight, contentDescription = null)
         },
@@ -64,7 +64,7 @@ fun FishWeightTextField(
                         keyboardController?.hide()
                     },
                     content = {
-                        Icon(imageVector = Icons.Outlined.Cancel, contentDescription = "Clear")
+                        Icon(imageVector = Icons.Outlined.Cancel, contentDescription = "Effacer")
                     },
                 )
             }

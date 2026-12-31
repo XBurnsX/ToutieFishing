@@ -36,7 +36,7 @@ fun ErrorMessage(message: String, onClickRetry: () -> Unit, modifier: Modifier =
         Button(onClick = onClickRetry) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Refresh, contentDescription = null)
-                Text(text = "Retry")
+                Text(text = "Réessayer")
             }
         }
     }
@@ -45,5 +45,5 @@ fun ErrorMessage(message: String, onClickRetry: () -> Unit, modifier: Modifier =
 @Preview
 @Composable
 fun ErrorMessagePreview() {
-    ToutieFishingTheme { ErrorMessage(message = "Error not found", onClickRetry = {}) }
+    ToutieFishingTheme { ErrorMessage(message = "Erreur introuvable", onClickRetry = {}) }
 }

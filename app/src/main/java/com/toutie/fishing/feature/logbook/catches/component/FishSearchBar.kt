@@ -60,7 +60,7 @@ fun FishSearchBar(
         leadingIcon = { Icon(imageVector = Icons.Default.Search, contentDescription = null) },
         placeholder = {
             Text(
-                text = "Search catches or visits",
+                text = "Chercher une prise",
                 style = MaterialTheme.typography.bodyLarge,
                 overflow = TextOverflow.Ellipsis,
                 maxLines = 1,
@@ -78,7 +78,7 @@ fun FishSearchBar(
                         content = {
                             Icon(
                                 imageVector = Icons.Default.Clear,
-                                contentDescription = "Clear search query",
+                                contentDescription = "Effacer la recherche",
                             )
                         },
                     )
@@ -102,7 +102,7 @@ fun FishSearchBar(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.FilterList,
-                                        contentDescription = "Filter by",
+                                        contentDescription = "Filtrer par",
                                     )
                                 }
                             },
@@ -113,7 +113,7 @@ fun FishSearchBar(
                                 content = {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.Sort,
-                                        contentDescription = "Sort by",
+                                        contentDescription = "Trier par",
                                     )
                                 },
                             )

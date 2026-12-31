@@ -58,7 +58,7 @@ constructor(
             }
             Resource.Success(true)
         } catch (e: Exception) {
-            Resource.Error(e.message ?: "Something went wrong!", false)
+            Resource.Error(e.message ?: "Quelque chose a mal tourné!", false)
         }
 
     override suspend fun updateLogbook(
@@ -68,7 +68,7 @@ constructor(
         lon: Double?,
     ): Resource<Boolean> =
         try {
-            val id = logbook.id ?: throw IllegalArgumentException("Missing id")
+            val id = logbook.id ?: throw IllegalArgumentException("Identifiant manquant")
             val photo =
                 if (fishImage != null) {
                     val compressed = fishImage.toCompressedJpeg()
@@ -88,7 +88,7 @@ constructor(
             }
             Resource.Success(true)
         } catch (e: Exception) {
-            Resource.Error(e.message ?: "Something went wrong!", false)
+            Resource.Error(e.message ?: "Quelque chose a mal tourné!", false)
         }
 
     override suspend fun deleteLogbook(logbookId: String, imageUrl: String?): Resource<Boolean> =
@@ -98,7 +98,7 @@ constructor(
             dao.deleteMapsForLogbook(logbookId)
             Resource.Success(true)
         } catch (e: Exception) {
-            Resource.Error(e.message ?: "Something went wrong!")
+            Resource.Error(e.message ?: "Quelque chose a mal tourné!")
         }
 
     private fun Logbook.toEntity(id: String, photo: String?) =

@@ -35,6 +35,6 @@ fun SignOutButton(modifier: Modifier = Modifier, onSignOut: () -> Unit) {
             contentDescription = null,
             modifier = Modifier.padding(end = 8.dp),
         )
-        Text(text = "Sign out", modifier = Modifier.animateContentSize())
+        Text(text = "Se déconnecter", modifier = Modifier.animateContentSize())
     }
 }

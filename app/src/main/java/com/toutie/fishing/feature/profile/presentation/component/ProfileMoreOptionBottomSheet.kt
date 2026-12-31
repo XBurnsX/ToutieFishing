@@ -59,7 +59,7 @@ fun ProfileMoreOptionBottomSheet(
                 )
                 Spacer(modifier = Modifier.width(MaterialTheme.spacing.medium))
                 Text(
-                    text = "Sign out",
+                    text = "Se déconnecter",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.error,

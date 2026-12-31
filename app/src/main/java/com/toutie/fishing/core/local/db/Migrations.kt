@@ -1,0 +1,103 @@
+package com.toutie.fishing.core.local.db
+
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+
+object Migrations {
+    val MIGRATION_1_2: Migration =
+        object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `equipment` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`category` TEXT NOT NULL, `subcategory` TEXT NOT NULL, `brand` TEXT NOT NULL, " +
+                        "`name` TEXT NOT NULL, `color` TEXT NOT NULL, `depth` TEXT NOT NULL, `weightG` REAL, `photoPath` TEXT, " +
+                        "`conditions` TEXT NOT NULL, `species` TEXT NOT NULL, `notes` TEXT NOT NULL, " +
+                        "`favorite` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL)"
+                )
+            }
+        }
+
+    val MIGRATION_2_3: Migration =
+        object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `equipment` ADD COLUMN `advice` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+    val MIGRATION_3_4: Migration =
+        object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `spots` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`name` TEXT NOT NULL, `waterType` TEXT NOT NULL, `lat` REAL NOT NULL, `lng` REAL NOT NULL, " +
+                        "`notes` TEXT NOT NULL, `createdAt` INTEGER NOT NULL)"
+                )
+            }
+        }
+
+    val MIGRATION_4_5: Migration =
+        object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                listOf("species", "current", "clarity", "photos", "analysis", "width", "structure").forEach { col ->
+                    db.execSQL("ALTER TABLE `spots` ADD COLUMN `$col` TEXT NOT NULL DEFAULT ''")
+                }
+            }
+        }
+
+    val MIGRATION_5_6: Migration =
+        object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `equipment` ADD COLUMN `specs` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+    val MIGRATION_6_7: Migration =
+        object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `sessions` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`spotId` INTEGER, `spotName` TEXT NOT NULL, `rodId` INTEGER, `species` TEXT NOT NULL, " +
+                        "`startedAt` INTEGER NOT NULL, `endedAt` INTEGER, `pausedTotalMs` INTEGER NOT NULL, " +
+                        "`pausedAt` INTEGER, `currentLureId` INTEGER)"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `session_catches` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`sessionId` INTEGER NOT NULL, `at` INTEGER NOT NULL, `species` TEXT NOT NULL, `lureId` INTEGER)"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `session_lure_uses` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`sessionId` INTEGER NOT NULL, `lureId` INTEGER NOT NULL, `startedAt` INTEGER NOT NULL, `pausedMs` INTEGER NOT NULL)"
+                )
+            }
+        }
+
+    val MIGRATION_7_8: Migration =
+        object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE session_catches ADD COLUMN lengthCm REAL")
+                db.execSQL("ALTER TABLE session_catches ADD COLUMN weightLb REAL")
+                db.execSQL("ALTER TABLE session_catches ADD COLUMN released INTEGER")
+                db.execSQL("ALTER TABLE session_catches ADD COLUMN place TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE session_catches ADD COLUMN note TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE session_catches ADD COLUMN lat REAL")
+                db.execSQL("ALTER TABLE session_catches ADD COLUMN lng REAL")
+            }
+        }
+
+    val MIGRATION_9_10: Migration =
+        object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE spots ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+    val MIGRATION_8_9: Migration =
+        object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE sessions ADD COLUMN sky TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE sessions ADD COLUMN tempC REAL")
+                db.execSQL("ALTER TABLE sessions ADD COLUMN windKmh REAL")
+                db.execSQL("ALTER TABLE sessions ADD COLUMN pressureHpa REAL")
+            }
+        }
+}

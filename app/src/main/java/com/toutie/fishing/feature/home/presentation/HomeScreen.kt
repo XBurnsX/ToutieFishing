@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.filled.Phishing
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -57,11 +59,14 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
     snackbarHostState: SnackbarHostState,
     onNavigateToDetail: (ToDetailState) -> Unit,
+    onStartFishing: (Long?) -> Unit,
 ) {
     val state by viewModel.state.collectAsState()
+    val activeSession by viewModel.activeSession.collectAsState()
     val weatherState by viewModel.weatherState.collectAsState()
     val scoreState by viewModel.scoreState.collectAsState()
     val logbooksState by viewModel.logbooksState.collectAsState()
+    val sessionCatches by androidx.hilt.navigation.compose.hiltViewModel<HomeCatchesViewModel>().catches.collectAsState()
     val pullToRefreshState =
         com.github.fengdai.compose.pulltorefresh.rememberPullToRefreshState(
             isRefreshing = state.isLoading
@@ -76,7 +81,7 @@ fun HomeScreen(
         ) { activityResult ->
             if (activityResult.resultCode == RESULT_OK) {
                 // User has enabled location
-                Timber.d("Location enabled")
+                Timber.d("Localisation activée")
                 viewModel.onEvent(HomeEvent.GetWeather)
             } else {
                 if (!isLocationEnabled) {
@@ -85,8 +90,8 @@ fun HomeScreen(
                         snackbarHostState.currentSnackbarData?.dismiss()
                         val result =
                             snackbarHostState.showSnackbar(
-                                message = "Location is required to get weather data",
-                                actionLabel = "Enable",
+                                message = "La localisation est nécessaire pour la météo",
+                                actionLabel = "Activer",
                                 duration = SnackbarDuration.Long,
                             )
                         when (result) {
@@ -154,12 +159,15 @@ fun HomeScreen(
             context = context,
             city = getReadableLocation(weatherState.lat, weatherState.lon, context),
             logbooksState = logbooksState,
+            sessionCatches = sessionCatches,
             onCatchClick = {
                 it?.let { logbook ->
                     onNavigateToDetail(logbook.toToDetailState(isInEditMode = false))
                 }
             },
             onViewAllCatchesClick = { isViewAllRecentCatchesSheetVisible = true },
+            hasActiveSession = activeSession != null,
+            onStartFishing = { onStartFishing(activeSession?.id) },
         )
     }
 }
@@ -172,8 +180,11 @@ fun HomeContent(
     scoreState: ScoreUiState,
     city: String?,
     logbooksState: LogbooksState,
+    sessionCatches: List<com.toutie.fishing.core.local.db.SessionCatchEntity> = emptyList(),
     onCatchClick: (logbook: Logbook?) -> Unit,
     onViewAllCatchesClick: () -> Unit,
+    hasActiveSession: Boolean = false,
+    onStartFishing: () -> Unit,
 ) {
     Column(
         modifier =
@@ -188,6 +199,26 @@ fun HomeContent(
             isLoading = scoreState.isLoading,
         )
         Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
+        androidx.compose.material3.Button(
+            onClick = onStartFishing,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+            modifier =
+                Modifier.padding(horizontal = MaterialTheme.spacing.medium)
+                    .fillMaxWidth()
+                    .height(64.dp),
+        ) {
+            androidx.compose.material3.Icon(
+                androidx.compose.material.icons.Icons.Filled.Phishing,
+                contentDescription = null,
+            )
+            androidx.compose.foundation.layout.Spacer(Modifier.padding(horizontal = 6.dp))
+            androidx.compose.material3.Text(
+                if (hasActiveSession) "Reprendre la session" else "Commencer à pêcher",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            )
+        }
+        Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
         WeatherCard(
             modifier = Modifier.padding(horizontal = MaterialTheme.spacing.medium),
             weather = weatherState.weather,
@@ -200,6 +231,7 @@ fun HomeContent(
         HomeStats(
             modifier = Modifier.padding(horizontal = MaterialTheme.spacing.medium),
             logbooks = logbooksState.logbooks,
+            catches = sessionCatches,
             isLoading = logbooksState.isLoading,
         )
         Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
@@ -210,14 +242,6 @@ fun HomeContent(
             isLoading = logbooksState.isLoading,
         )
         Spacer(modifier = Modifier.height(MaterialTheme.spacing.large))
-        Spacer(modifier = Modifier.fillMaxWidth().weight(1f))
-        OpenMeteoCredit(
-            onClick = {
-                val intent = Intent(Intent.ACTION_VIEW)
-                intent.data = "https://open-meteo.com".toUri()
-                context.startActivity(intent)
-            }
-        )
     }
 }
 
@@ -234,6 +258,7 @@ private fun HomeContentPreview() {
                 context = LocalContext.current,
                 onCatchClick = {},
                 onViewAllCatchesClick = {},
+                onStartFishing = {},
                 logbooksState =
                     LogbooksState(
                         logbooks =

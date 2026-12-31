@@ -185,8 +185,8 @@ constructor(
                     _state.value = _state.value.copy(isUploaded = isUploaded, isUploading = false)
                     _eventFlow.emit(
                         UIEvent.ShowSnackbar(
-                            if (isUploaded) "Catch data uploaded successfully"
-                            else "Failed to upload catch data"
+                            if (isUploaded) "Prise enregistrée"
+                            else "Échec de l'enregistrement de la prise"
                         )
                     )
                 }
@@ -200,25 +200,25 @@ constructor(
             return false
         }
         if (_state.value.fishType.isEmpty()) {
-            _state.value = _state.value.copy(fishTypeError = "*Fish type is required")
+            _state.value = _state.value.copy(fishTypeError = "*L'espèce est obligatoire")
             isValid = false
         }
         if (_state.value.fishQuantity.isEmpty()) {
-            _state.value = _state.value.copy(fishQuantityError = "*Fish quantity is required")
+            _state.value = _state.value.copy(fishQuantityError = "*La quantité est obligatoire")
             isValid = false
         }
         if (
             _state.value.fishWeight.isNotEmpty() &&
                 _state.value.fishWeight.toDoubleOrNull().let { it == null || it <= 0.0 }
         ) {
-            _state.value = _state.value.copy(fishWeightError = "*Enter a valid weight")
+            _state.value = _state.value.copy(fishWeightError = "*Entre un poids valide")
             isValid = false
         }
         if (
             _state.value.fishLength.isNotEmpty() &&
                 _state.value.fishLength.toDoubleOrNull().let { it == null || it <= 0.0 }
         ) {
-            _state.value = _state.value.copy(fishLengthError = "*Enter a valid length")
+            _state.value = _state.value.copy(fishLengthError = "*Entre une longueur valide")
             isValid = false
         }
         return isValid
@@ -300,7 +300,7 @@ constructor(
             val (lat, lon) = currentLocation.await()?.latitude to currentLocation.await()?.longitude
 
             if (lat == null || lon == null) {
-                _eventFlow.emit(UIEvent.ShowSnackbar("Unable to get current location"))
+                _eventFlow.emit(UIEvent.ShowSnackbar("Impossible d’obtenir la position actuelle"))
                 return@launch
             }
 
@@ -344,7 +344,7 @@ constructor(
         val task: Task<LocationSettingsResponse> =
             client.checkLocationSettings(builder.build()) // Checksettings with building a request
         task.addOnSuccessListener { locationSettingsResponse ->
-            Timber.tag("Location")
+            Timber.tag("Localisation")
                 .d(
                     "enableLocationRequest: LocationService Already Enabled $locationSettingsResponse"
                 )

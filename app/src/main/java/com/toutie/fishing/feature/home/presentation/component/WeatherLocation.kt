@@ -36,7 +36,7 @@ fun WeatherLocation(modifier: Modifier = Modifier, city: String?) {
         )
         Spacer(modifier = Modifier.width(MaterialTheme.spacing.extraSmall))
         Text(
-            text = city ?: "Unknown",
+            text = city ?: "Inconnu",
             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
             overflow = TextOverflow.Ellipsis,
             maxLines = 2,

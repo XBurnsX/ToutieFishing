@@ -38,11 +38,11 @@ fun WeatherCurrentTemp(
         Spacer(modifier = Modifier.width(MaterialTheme.spacing.medium))
         Column {
             Text(
-                text = "H: ${maxTemp?.roundToInt()?.toString() ?: "N/A"}${units ?: "°C"}",
+                text = "Max : ${maxTemp?.roundToInt()?.toString() ?: "N/A"}${units ?: "°C"}",
                 style = MaterialTheme.typography.bodySmall,
             )
             Text(
-                text = "L: ${minTemp?.roundToInt()?.toString() ?: "N/A"}${units ?: "°C"}",
+                text = "Min : ${minTemp?.roundToInt()?.toString() ?: "N/A"}${units ?: "°C"}",
                 style = MaterialTheme.typography.bodySmall,
             )
         }

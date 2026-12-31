@@ -149,7 +149,7 @@ constructor(private val getLogbooks: GetLogbooks, private val deleteLogbook: Del
                 is Resource.Error -> {
                     Timber.e("Error: ${response.message}")
                     _eventFlow.emit(
-                        UIEvent.ShowSnackbar(response.message ?: "Something went wrong!")
+                        UIEvent.ShowSnackbar(response.message ?: "Quelque chose a mal tourné!")
                     )
                 }
 
@@ -174,13 +174,13 @@ constructor(private val getLogbooks: GetLogbooks, private val deleteLogbook: Del
             when (response) {
                 is Resource.Error -> {
                     _eventFlow.emit(
-                        UIEvent.ShowSnackbar(response.message ?: "Something went wrong")
+                        UIEvent.ShowSnackbar(response.message ?: "Quelque chose a mal tourné")
                     )
                 }
 
                 is Resource.Loading -> {}
                 is Resource.Success -> {
-                    _eventFlow.emit(UIEvent.ShowSnackbar("Catches deleted successfully"))
+                    _eventFlow.emit(UIEvent.ShowSnackbar("Prise supprimée"))
                 }
             }
             _logbookOnMore.value = null

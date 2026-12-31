@@ -87,7 +87,7 @@ fun IntroShowcaseScope.FishTypeTextFieldWithAi(
                     onValueChange(it)
                     expanded = true
                 },
-                label = "Fish Type",
+                label = "Espèce",
                 leadingIcon = {
                     Icon(
                         painter = painterResource(id = R.drawable.ic_fishlog),
@@ -105,7 +105,7 @@ fun IntroShowcaseScope.FishTypeTextFieldWithAi(
                             content = {
                                 Icon(
                                     imageVector = Icons.Outlined.Cancel,
-                                    contentDescription = "Clear",
+                                    contentDescription = "Effacer",
                                 )
                             },
                         )
@@ -260,7 +260,7 @@ fun FishTypeTextFieldWithAi(
                     onValueChange(it)
                     expanded = true
                 },
-                label = "Fish Type",
+                label = "Espèce",
                 leadingIcon = {
                     Icon(
                         painter = painterResource(id = R.drawable.ic_fishlog),
@@ -278,7 +278,7 @@ fun FishTypeTextFieldWithAi(
                             content = {
                                 Icon(
                                     imageVector = Icons.Outlined.Cancel,
-                                    contentDescription = "Clear",
+                                    contentDescription = "Effacer",
                                 )
                             },
                         )

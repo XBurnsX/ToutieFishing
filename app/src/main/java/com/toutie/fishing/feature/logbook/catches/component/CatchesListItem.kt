@@ -136,7 +136,7 @@ fun CatchesListItem(
                             )
                             if (logbook?.dilepaskan == true) {
                                 Text(
-                                    text = "Released",
+                                    text = "Remises à l'eau",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                                     modifier =
@@ -156,7 +156,7 @@ fun CatchesListItem(
                     }
                     Icon(
                         imageVector = Icons.Default.MoreHoriz,
-                        contentDescription = "More options",
+                        contentDescription = "Plus d'options",
                         modifier =
                             Modifier.alpha(0.5f).clip(RoundedCornerShape(percent = 100)).clickable {
                                 onMoreClick(logbook)
@@ -165,10 +165,10 @@ fun CatchesListItem(
                 }
 
                 val details = buildList {
-                    add("Caught" to "${logbook?.jumlahIkan ?: "N/A"}")
-                    logbook?.beratIkan?.let { add("Weight" to "$it kg") }
-                    logbook?.panjangIkan?.let { add("Length" to "$it cm") }
-                    add("Location" to (logbook?.tempatPenangkapan ?: "N/A"))
+                    add("Pêchée" to "${logbook?.jumlahIkan ?: "N/A"}")
+                    logbook?.beratIkan?.let { add("Poids" to "$it kg") }
+                    logbook?.panjangIkan?.let { add("Longueur" to "$it cm") }
+                    add("Localisation" to (logbook?.tempatPenangkapan ?: "N/A"))
                 }
 
                 Row(modifier = Modifier.fillMaxWidth()) {

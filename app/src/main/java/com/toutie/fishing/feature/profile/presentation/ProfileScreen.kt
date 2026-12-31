@@ -4,6 +4,26 @@ import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Phishing
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,6 +69,9 @@ fun ProfileScreen(
     viewModel: ProfileViewModel = hiltViewModel(),
     snackbarHostState: SnackbarHostState,
     onAboutClick: () -> Unit,
+    onEquipmentClick: () -> Unit = {},
+    onStatsClick: () -> Unit = {},
+    onSpotsClick: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val state by viewModel.state.collectAsState()
@@ -102,9 +125,12 @@ fun ProfileScreen(
         profileMoreOptionBottomSheetState = profileMoreOptionBottomSheetState,
         appVersion = context.getString(R.string.version, BuildConfig.VERSION_NAME),
         onAboutClick = onAboutClick,
+        onEquipmentClick = onEquipmentClick,
+        onStatsClick = onStatsClick,
+        onSpotsClick = onSpotsClick,
         planValue =
-            if (state.isPlus) "Fishlog Plus"
-            else "Free (${state.logbookCountThisMonth}/5 logs this month)",
+            if (state.isPlus) "ToutieFishing"
+            else "Aucune limite",
         onExportDataClick = {
             val dateStamp = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
             exportDataLauncher.launch("fishlog_export_$dateStamp.zip")
@@ -151,6 +177,9 @@ fun ProfileContent(
     onEvent: (ProfileEvent) -> Unit,
     appVersion: String,
     onAboutClick: () -> Unit,
+    onEquipmentClick: () -> Unit = {},
+    onStatsClick: () -> Unit = {},
+    onSpotsClick: () -> Unit = {},
     planValue: String,
     onPlanClick: () -> Unit,
     onExportDataClick: () -> Unit,
@@ -166,25 +195,53 @@ fun ProfileContent(
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            horizontalAlignment = Alignment.Start,
         ) {
-            ProfileTop(userData = userData, catches = catches, visits = visits)
-            SettingsSection(
-                modifier = Modifier.padding(vertical = MaterialTheme.spacing.medium),
-                themeValue = state.themeValue,
-                onThemeClick = { onEvent(ProfileEvent.SetTheme(it)) },
-                aiLanguageValue = state.aiLanguageValue,
-                onAILanguageClick = { onEvent(ProfileEvent.SetAiLanguage(it)) },
-                planValue = planValue,
-                onPlanClick = onPlanClick,
-                onExportDataClick = onExportDataClick,
-                aboutValue = appVersion,
-                onAboutClick = onAboutClick,
+            val toastContext = LocalContext.current
+            val soon = {
+                android.widget.Toast.makeText(toastContext, "Bientôt disponible", android.widget.Toast.LENGTH_SHORT).show()
+            }
+            Text(
+                text = "Mon profil",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(start = 24.dp, top = 24.dp, bottom = 12.dp),
             )
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 24.dp),
+                thickness = 2.dp,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Spacer(Modifier.height(12.dp))
+            ProfileMenuRow(Icons.Filled.BarChart, "Mes statistiques", onStatsClick)
+            ProfileMenuRow(Icons.Filled.Phishing, "Mon équipement", onEquipmentClick)
+            ProfileMenuRow(Icons.Filled.LocationOn, "Mes spots", onSpotsClick)
+            Spacer(Modifier.height(24.dp))
+            ProfileMenuRow(Icons.Filled.Settings, "Paramètres", soon)
         }
         if (isLoading) {
             FishFullscreenLoading()
         }
+    }
+}
+
+@Composable
+private fun ProfileMenuRow(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Row(
+        modifier =
+            Modifier.fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 24.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(16.dp))
+        Text(text = label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        Icon(
+            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -211,7 +268,7 @@ private fun ProfileContentPreview() {
                 onEvent = {},
                 appVersion = "Version 2.0.0",
                 onAboutClick = {},
-                planValue = "Free (2/5 logs this month)",
+                planValue = "Aucune limite",
                 onPlanClick = {},
                 onExportDataClick = {},
             )

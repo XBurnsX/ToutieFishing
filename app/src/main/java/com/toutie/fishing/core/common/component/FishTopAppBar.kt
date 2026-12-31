@@ -50,7 +50,7 @@ fun FishTopAppBar(
                 containerColor = containerColor ?: MaterialTheme.colorScheme.surface,
                 actionIconContentColor = MaterialTheme.colorScheme.onSurface,
                 navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                scrolledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(10.dp),
+                scrolledContainerColor = containerColor ?: MaterialTheme.colorScheme.surface,
             ),
         title = {
             Text(
@@ -104,7 +104,7 @@ private fun FishTopAppBarPreview() {
     ToutieFishingTheme {
         Box(modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
             FishTopAppBar(
-                title = "Home",
+                title = "Accueil",
                 onBackClick = null,
                 navigationIcon = R.drawable.ic_launcher_foreground,
                 scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(),

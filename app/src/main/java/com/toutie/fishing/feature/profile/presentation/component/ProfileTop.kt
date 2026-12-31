@@ -56,7 +56,7 @@ fun ProfileTop(userData: UserData?, modifier: Modifier = Modifier, catches: Int?
         ) {
             AsyncImage(
                 model = userData?.profilePictureUrl,
-                contentDescription = "Profile Picture",
+                contentDescription = "Photo de profil",
                 modifier = Modifier.size(102.dp).clip(CircleShape),
                 contentScale = ContentScale.Crop,
             )

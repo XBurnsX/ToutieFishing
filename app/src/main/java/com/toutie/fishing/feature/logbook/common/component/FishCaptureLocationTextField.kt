@@ -57,7 +57,7 @@ fun FishCaptureLocationTextField(
             interactionSource = interactionSource,
             value = value,
             onValueChange = onValueChange,
-            label = "Capture Location",
+            label = "Endroit de la prise",
             leadingIcon = { Icon(imageVector = Icons.Outlined.PinDrop, contentDescription = null) },
             trailingIcon = {
                 AnimatedTextFieldTrailingIcon(visible = value.isNotEmpty() && isFocused) {
@@ -67,7 +67,7 @@ fun FishCaptureLocationTextField(
                             keyboardController?.hide()
                         },
                         content = {
-                            Icon(imageVector = Icons.Outlined.Cancel, contentDescription = "Clear")
+                            Icon(imageVector = Icons.Outlined.Cancel, contentDescription = "Effacer")
                         },
                     )
                 }
@@ -96,7 +96,7 @@ fun FishCaptureLocationTextField(
                     checked = isCurrentLocationChecked,
                     onCheckedChange = { onCurrentLocationChecked(it) },
                 )
-                Text(text = "Current location", style = MaterialTheme.typography.bodySmall)
+                Text(text = "Position actuelle", style = MaterialTheme.typography.bodySmall)
             }
         } else {
             Spacer(

@@ -27,4 +27,22 @@ sealed class Route(val route: String) {
     data object ProfileScreen : Route("profileScreen")
 
     data object AboutScreen : Route("aboutScreen")
+
+    data object SessionScreen : Route("sessionScreen")
+
+    data object ActiveSessionScreen : Route("activeSession/{id}")
+
+    data object SpotsScreen : Route("spotsScreen")
+
+    data object SpotDetailScreen : Route("spotDetail/{id}")
+
+    data object StatsScreen : Route("statsScreen")
+
+    data object EquipmentScreen : Route("equipmentScreen")
+
+    data object EquipmentCategoryScreen : Route("equipmentCategory/{category}")
+
+    data object EquipmentAddScreen : Route("equipmentAdd/{category}")
+
+    data object EquipmentDetailScreen : Route("equipmentDetail/{id}")
 }

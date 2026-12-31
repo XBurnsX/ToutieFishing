@@ -52,7 +52,7 @@ fun FishQuantityTextField(
                 onValueChange(it)
             }
         },
-        label = "Quantity",
+        label = "Quantité",
         leadingIcon = { Icon(imageVector = Icons.Outlined.Phishing, contentDescription = null) },
         trailingIcon = {
             AnimatedTextFieldTrailingIcon(visible = value.isNotEmpty() && isFocused) {
@@ -62,7 +62,7 @@ fun FishQuantityTextField(
                         keyboardController?.hide()
                     },
                     content = {
-                        Icon(imageVector = Icons.Outlined.Cancel, contentDescription = "Clear")
+                        Icon(imageVector = Icons.Outlined.Cancel, contentDescription = "Effacer")
                     },
                 )
             }
@@ -99,7 +99,7 @@ private fun FishQuantityTextFieldPreview() {
                 value = "1",
                 onValueChange = {},
                 isError = true,
-                supportingText = "Please enter a valid quantity",
+                supportingText = "Entre une quantité valide",
             )
         }
     }

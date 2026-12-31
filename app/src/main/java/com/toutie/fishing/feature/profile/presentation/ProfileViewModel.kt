@@ -81,15 +81,15 @@ constructor(
                 try {
                     context.contentResolver.openOutputStream(uri)?.use { outputStream ->
                         exportUserDataToZip(outputStream)
-                    } ?: Resource.Error("Unable to open the selected file")
+                    } ?: Resource.Error("Impossible d’ouvrir le fichier choisi")
                 } catch (e: Exception) {
-                    Resource.Error(e.message ?: "Something went wrong!")
+                    Resource.Error(e.message ?: "Quelque chose a mal tourné!")
                 }
             _state.update { it.copy(isExporting = false) }
             _eventFlow.emit(
                 UIEvent.ShowSnackbar(
-                    if (result is Resource.Success) "Data exported successfully"
-                    else result.message ?: "Failed to export data"
+                    if (result is Resource.Success) "Données exportées"
+                    else result.message ?: "Échec de l'exportation"
                 )
             )
         }
@@ -172,7 +172,7 @@ constructor(
             when (val user = getSignedInUser.invoke()) {
                 is Resource.Error -> {
                     _state.value = _state.value.copy(isLoading = false)
-                    _eventFlow.emit(UIEvent.ShowSnackbar(user.message ?: "An error occurred"))
+                    _eventFlow.emit(UIEvent.ShowSnackbar(user.message ?: "Une erreur est survenue"))
                 }
 
                 is Resource.Loading -> {
@@ -193,7 +193,7 @@ constructor(
             when (val result = signOutUser.invoke()) {
                 is Resource.Error -> {
                     _state.value = _state.value.copy(isLoading = false)
-                    _eventFlow.emit(UIEvent.ShowSnackbar(result.message ?: "An error occurred"))
+                    _eventFlow.emit(UIEvent.ShowSnackbar(result.message ?: "Une erreur est survenue"))
                 }
 
                 is Resource.Loading -> {

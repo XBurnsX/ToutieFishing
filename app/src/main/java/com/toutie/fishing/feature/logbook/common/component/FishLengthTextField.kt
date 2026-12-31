@@ -52,7 +52,7 @@ fun FishLengthTextField(
                 onValueChange(it)
             }
         },
-        label = "Length (cm)",
+        label = "Longueur (cm)",
         leadingIcon = { Icon(imageVector = Icons.Outlined.Straighten, contentDescription = null) },
         trailingIcon = {
             AnimatedTextFieldTrailingIcon(visible = value.isNotEmpty() && isFocused) {
@@ -62,7 +62,7 @@ fun FishLengthTextField(
                         keyboardController?.hide()
                     },
                     content = {
-                        Icon(imageVector = Icons.Outlined.Cancel, contentDescription = "Clear")
+                        Icon(imageVector = Icons.Outlined.Cancel, contentDescription = "Effacer")
                     },
                 )
             }

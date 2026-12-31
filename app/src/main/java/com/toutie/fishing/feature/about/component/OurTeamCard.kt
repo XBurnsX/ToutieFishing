@@ -26,7 +26,7 @@ fun OurTeamCard(modifier: Modifier = Modifier) {
             Arrangement.spacedBy(MaterialTheme.spacing.small + MaterialTheme.spacing.extraSmall),
     ) {
         Text(
-            text = "Our Team",
+            text = "Équipe",
             style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.alpha(0.75f),
         )

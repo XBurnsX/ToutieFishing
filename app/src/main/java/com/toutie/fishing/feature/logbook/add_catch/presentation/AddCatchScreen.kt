@@ -282,7 +282,7 @@ fun AddCatchContent(
                             top = MaterialTheme.spacing.small,
                             bottom = MaterialTheme.spacing.medium,
                         ),
-                text = "Save",
+                text = "Enregistrer",
                 onClick = { onEvent(AddCatchEvent.UploadCatchData(context)) },
             )
         }

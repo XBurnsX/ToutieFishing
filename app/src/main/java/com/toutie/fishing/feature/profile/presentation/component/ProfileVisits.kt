@@ -30,7 +30,7 @@ fun ProfileVisits(visits: Int?) {
         )
         Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
         Text(
-            text = "Visits",
+            text = "Sorties",
             style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
             textAlign = TextAlign.Center,
             modifier = Modifier.alpha(0.5f),

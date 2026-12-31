@@ -58,5 +58,5 @@ fun FishTextField(
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun FishTextFieldPreview() {
-    ToutieFishingTheme { Surface { FishTextField(value = "", onValueChange = {}, label = "Fish Type") } }
+    ToutieFishingTheme { Surface { FishTextField(value = "", onValueChange = {}, label = "Espèce") } }
 }

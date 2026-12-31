@@ -15,12 +15,12 @@ import timber.log.Timber
 private val CSV_HEADER =
     listOf(
         "Date",
-        "Species",
+        "Espèces",
         "Count",
-        "Location",
-        "Weight (kg)",
-        "Length (cm)",
-        "Bait",
+        "Localisation",
+        "Poids (kg)",
+        "Longueur (cm)",
+        "Appât",
         "Released",
         "Notes",
         "Photo",
@@ -32,7 +32,7 @@ class ExportUserDataToZip @Inject constructor(private val getLogbooks: GetLogboo
             val logbooksResult = getLogbooks().first { it !is Resource.Loading<*> }
             val logbooks =
                 (logbooksResult as? Resource.Success)?.data
-                    ?: return Resource.Error(logbooksResult.message ?: "Something went wrong!")
+                    ?: return Resource.Error(logbooksResult.message ?: "Quelque chose a mal tourné!")
 
             ZipOutputStream(outputStream).use { zip ->
                 zip.putNextEntry(ZipEntry("catches.csv"))
@@ -55,7 +55,7 @@ class ExportUserDataToZip @Inject constructor(private val getLogbooks: GetLogboo
 
             Resource.Success(true)
         } catch (e: Exception) {
-            Resource.Error(e.message ?: "Something went wrong!")
+            Resource.Error(e.message ?: "Quelque chose a mal tourné!")
         }
     }
 

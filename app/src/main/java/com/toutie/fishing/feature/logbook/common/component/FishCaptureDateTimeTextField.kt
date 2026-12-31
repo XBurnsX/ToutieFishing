@@ -96,7 +96,7 @@ fun FishCaptureDateTimeTextField(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { isDatePickerVisible = false }) { Text("Cancel") }
+                TextButton(onClick = { isDatePickerVisible = false }) { Text("Annuler") }
             },
         ) {
             DatePicker(state = datePickerState)
@@ -135,7 +135,7 @@ fun FishCaptureDateTimeTextField(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { isTimePickerVisible = false }) { Text("Cancel") }
+                TextButton(onClick = { isTimePickerVisible = false }) { Text("Annuler") }
             },
         ) {
             TimePicker(state = timePickerState)
@@ -170,7 +170,7 @@ fun FishCaptureDateTimeTextField(
                     },
                 value = dateValue,
                 onValueChange = {},
-                label = "Capture Date",
+                label = "Date de la prise",
                 leadingIcon = {
                     Icon(imageVector = Icons.Outlined.CalendarMonth, contentDescription = null)
                 },
@@ -199,7 +199,7 @@ fun FishCaptureDateTimeTextField(
                     },
                 value = timeValue,
                 onValueChange = {},
-                label = "Capture Time",
+                label = "Heure de la prise",
                 leadingIcon = {
                     Icon(imageVector = Icons.Outlined.Schedule, contentDescription = null)
                 },
@@ -252,7 +252,7 @@ fun FishCaptureDateTimeTextField(
                             }
                     },
                 )
-                Text(text = "Current date and time", style = MaterialTheme.typography.bodySmall)
+                Text(text = "Date et heure actuelles", style = MaterialTheme.typography.bodySmall)
             }
         } else {
             Spacer(

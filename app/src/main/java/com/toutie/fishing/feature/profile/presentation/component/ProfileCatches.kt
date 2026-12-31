@@ -30,7 +30,7 @@ fun ProfileCatches(catches: Int?) {
         )
         Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
         Text(
-            text = "Catches",
+            text = "Prises",
             style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
             textAlign = TextAlign.Center,
             modifier = Modifier.alpha(0.5f),

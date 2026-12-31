@@ -43,7 +43,7 @@ fun WeatherAdditionalInfo(
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = "Humidity",
+                text = "Humidité",
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -68,7 +68,7 @@ fun WeatherAdditionalInfo(
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = "Precipitation",
+                text = "Précipitations",
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -93,7 +93,7 @@ fun WeatherAdditionalInfo(
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = "Pressure",
+                text = "Pression",
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -121,7 +121,7 @@ fun WeatherAdditionalInfo(
                 val windDirection = current?.windDirection10m ?: 0
                 val rotation = 90 - windDirection.toFloat()
                 Text(
-                    text = "Wind",
+                    text = "Vent",
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

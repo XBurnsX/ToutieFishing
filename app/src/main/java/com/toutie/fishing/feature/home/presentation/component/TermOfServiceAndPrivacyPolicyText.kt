@@ -18,18 +18,18 @@ fun TermOfServiceAndPrivacyPolicyText(
     onTermOfServiceClick: () -> Unit,
     onPrivacyPolicyClick: () -> Unit,
 ) {
-    val temrOfService = "Terms of Service"
-    val privacyPolicy = "Privacy Policy"
+    val temrOfService = "Conditions d'utilisation"
+    val privacyPolicy = "Politique de confidentialité"
     val annotatedString = buildAnnotatedString {
         withStyle(
             style = SpanStyle(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
         ) {
-            append("By continuing, you agree to our ")
+            append("En continuant, tu acceptes nos ")
             withStyle(style = SpanStyle(fontWeight = FontWeight.SemiBold)) {
                 pushStringAnnotation(tag = temrOfService, annotation = temrOfService)
                 append(temrOfService)
             }
-            append(" and ")
+            append(" et ")
             withStyle(style = SpanStyle(fontWeight = FontWeight.SemiBold)) {
                 pushStringAnnotation(tag = privacyPolicy, annotation = privacyPolicy)
                 append(privacyPolicy)

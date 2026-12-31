@@ -217,11 +217,11 @@ fun CatchDetailContent(
             onDismissRequest = onDismissRequest,
             onConfirmation = onConfirmation,
             isDestructiveType = true,
-            dialogTitle = "Delete catch",
+            dialogTitle = "Supprimer la prise",
             dialogText =
-                "This action cannot be undone. Are you sure you want to delete this catch?",
-            confirmText = "Delete",
-            dismissText = "Cancel",
+                "Impossible de revenir en arrière. Supprimer cette prise?",
+            confirmText = "Supprimer",
+            dismissText = "Annuler",
             icon = Icons.Outlined.DeleteForever,
         )
     }
@@ -350,7 +350,7 @@ fun CatchDetailContent(
                             top = MaterialTheme.spacing.small,
                             bottom = MaterialTheme.spacing.medium,
                         ),
-                text = "Update",
+                text = "Mettre à jour",
                 onClick = { onEvent(CatchDetailEvent.UploadCatchData(context)) },
             )
         }

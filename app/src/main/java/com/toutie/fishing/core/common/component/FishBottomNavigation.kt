@@ -50,7 +50,7 @@ fun FishBottomNavigation(
     NavigationBar(
         modifier = Modifier.fillMaxWidth(),
         containerColor = MaterialTheme.colorScheme.surface,
-        tonalElevation = 10.dp,
+        tonalElevation = 0.dp,
     ) {
         items.forEachIndexed { index, item ->
             if (index == 2) {
@@ -112,23 +112,23 @@ private fun FishBottomNavigationPreview() {
                     BottomNavigationItem(
                         selectedIcon = Icons.Filled.Home,
                         unselectedIcon = Icons.Outlined.Home,
-                        text = "Home",
+                        text = "Accueil",
                     ),
                     BottomNavigationItem(
                         selectedIcon = Icons.Filled.Phishing,
                         unselectedIcon = Icons.Outlined.Phishing,
-                        text = "Catches",
+                        text = "Prises",
                     ),
                     BottomNavigationItem(selectedIcon = null, unselectedIcon = null, text = null),
                     BottomNavigationItem(
                         selectedIcon = Icons.Filled.Map,
                         unselectedIcon = Icons.Outlined.Map,
-                        text = "Map",
+                        text = "Carte",
                     ),
                     BottomNavigationItem(
                         selectedIcon = Icons.Filled.Person,
                         unselectedIcon = Icons.Outlined.Person,
-                        text = "Profile",
+                        text = "Profil",
                     ),
                 ),
             selected = selectedItem,

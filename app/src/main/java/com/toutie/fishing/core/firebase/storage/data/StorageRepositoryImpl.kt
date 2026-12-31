@@ -26,7 +26,7 @@ class StorageRepositoryImpl @Inject constructor(@ApplicationContext private val 
                 file.writeBytes(image)
                 Resource.Success(Uri.fromFile(file).toString())
             } catch (e: Exception) {
-                Resource.Error(e.message ?: "Something went wrong!")
+                Resource.Error(e.message ?: "Quelque chose a mal tourné!")
             }
         }
 
@@ -40,7 +40,7 @@ class StorageRepositoryImpl @Inject constructor(@ApplicationContext private val 
                 file.renameTo(fresh)
                 Resource.Success(Uri.fromFile(fresh).toString())
             } catch (e: Exception) {
-                Resource.Error(e.message ?: "Something went wrong!")
+                Resource.Error(e.message ?: "Quelque chose a mal tourné!")
             }
         }
 
@@ -50,7 +50,7 @@ class StorageRepositoryImpl @Inject constructor(@ApplicationContext private val 
                 File(dir, path.substringAfterLast('/').substringBefore('?')).delete()
                 Resource.Success(true)
             } catch (e: Exception) {
-                Resource.Error(e.message ?: "Something went wrong!")
+                Resource.Error(e.message ?: "Quelque chose a mal tourné!")
             }
         }
 }
