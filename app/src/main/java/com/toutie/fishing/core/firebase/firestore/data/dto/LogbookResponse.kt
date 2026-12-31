@@ -25,4 +25,8 @@ data class LogbookResponse(
     @get:PropertyName("umpan") @set:PropertyName("umpan") var umpan: String? = null,
     @get:PropertyName("dilepaskan") @set:PropertyName("dilepaskan") var dilepaskan: Boolean? = null,
     val catatan: String? = null,
+    val sky: String? = null,
+    val tempC: Double? = null,
+    val windKmh: Double? = null,
+    val pressureHpa: Double? = null,
 )

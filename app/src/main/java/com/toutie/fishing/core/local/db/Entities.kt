@@ -16,6 +16,11 @@ data class LogbookEntity(
     val umpan: String?,
     val dilepaskan: Boolean?,
     val catatan: String?,
+    /** Météo relevée à l'enregistrement de la prise (vide/null si prise ancienne ou saisie rétroactive). */
+    @androidx.room.ColumnInfo(defaultValue = "") val sky: String = "",
+    val tempC: Double? = null,
+    val windKmh: Double? = null,
+    val pressureHpa: Double? = null,
 )
 
 @Entity(tableName = "maps")
@@ -108,6 +113,11 @@ data class SessionCatchEntity(
     @androidx.room.ColumnInfo(defaultValue = "") val note: String = "",
     val lat: Double? = null,
     val lng: Double? = null,
+    /** Météo relevée au moment de la prise (vide/null pour les prises d'avant cette version). */
+    @androidx.room.ColumnInfo(defaultValue = "") val sky: String = "",
+    val tempC: Double? = null,
+    val windKmh: Double? = null,
+    val pressureHpa: Double? = null,
 )
 
 /** Une pause de session: début et fin réels, pour savoir à quelle heure on pêchait vraiment. */

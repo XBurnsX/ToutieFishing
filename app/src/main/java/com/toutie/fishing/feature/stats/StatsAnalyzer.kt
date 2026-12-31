@@ -124,6 +124,9 @@ class StatsAnalyzer @Inject constructor() {
             )
             .put("spots", grp(d.spots))
             .put("ciel", grp(d.skies))
+            .put("temperature", grp(d.temps))
+            .put("vent", grp(d.winds))
+            .put("pression", grp(d.pressures))
             .put("cannes", grp(d.rods))
             .put("prises_par_mois", JSONObject().also { o -> d.months.forEach { (m, n) -> o.put(m, n) } })
             .put(

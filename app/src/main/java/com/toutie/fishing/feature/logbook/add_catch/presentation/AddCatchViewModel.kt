@@ -51,6 +51,7 @@ class AddCatchViewModel
 @Inject
 constructor(
     private val addLogbook: AddLogbook,
+    private val weatherHolder: com.toutie.fishing.feature.session.CurrentWeatherHolder,
     private val baitManager: BaitManager,
     private val speciesManager: SpeciesManager,
     private val locationTracker: LocationTracker,
@@ -148,6 +149,11 @@ constructor(
         if (validateCatchData()) {
             _state.value = _state.value.copy(isUploading = true)
             viewModelScope.launch {
+                // Pas de date saisie: la prise est enregistrée à l'heure de maintenant (avant, aucune heure n'était gardée).
+                val typedAt = "${_state.value.captureDate} ${_state.value.captureTime}".toTimestamp(context)
+                val whenMs = (typedAt?.toDate()?.time) ?: System.currentTimeMillis()
+                // La météo actuelle ne vaut que pour une prise de maintenant (±90 min): pas pour une saisie rétroactive.
+                val w = weatherHolder.weather.value?.current?.takeIf { kotlin.math.abs(System.currentTimeMillis() - whenMs) <= 90 * 60_000L }
                 val addLogbook =
                     addLogbook.invoke(
                         logbook =
@@ -156,16 +162,18 @@ constructor(
                                 email = null,
                                 jenisIkan = _state.value.fishType,
                                 jumlahIkan = _state.value.fishQuantity.toInt(),
-                                waktuPenangkapan =
-                                    "${_state.value.captureDate} ${_state.value.captureTime}"
-                                        .toTimestamp(context),
+                                waktuPenangkapan = typedAt ?: com.toutie.fishing.core.compat.Timestamp(java.util.Date(whenMs)),
                                 tempatPenangkapan = _state.value.captureLocation,
                                 fotoIkan = null,
-                                beratIkan = _state.value.fishWeight.toDoubleOrNull(),
-                                panjangIkan = _state.value.fishLength.toDoubleOrNull(),
+                                beratIkan = _state.value.fishWeight.toDoubleOrNull()?.let { com.toutie.fishing.core.Units.lbToKg(it) },
+                                panjangIkan = _state.value.fishLength.toDoubleOrNull()?.let { com.toutie.fishing.core.Units.inToCm(it) },
                                 umpan = _state.value.bait.ifBlank { null },
                                 dilepaskan = _state.value.isReleased,
                                 catatan = _state.value.notes,
+                                sky = w?.let { com.toutie.fishing.feature.session.skyCategory(it.weatherCode) },
+                                tempC = w?.temperature2m,
+                                windKmh = w?.windSpeed10m,
+                                pressureHpa = w?.pressureMsl,
                             ),
                         fishImage = _state.value.imageBitmaps,
                         lat = _geoPoint.value?.latitude,

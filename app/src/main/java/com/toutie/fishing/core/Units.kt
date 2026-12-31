@@ -8,6 +8,18 @@ object Units {
 
     fun inToCm(inches: Double): Double = inches * CM_PER_IN
 
+    private const val LB_PER_KG = 2.20462262
+
+    /** Les anciennes prises (écran du +) gardent leur poids en kg dans la base. */
+    fun lbToKg(lb: Double): Double = lb / LB_PER_KG
+
+    fun fmtLbFromKg(kg: Double): String {
+        val v = Math.round(kg * LB_PER_KG * 100) / 100.0
+        return String.format(Locale.FRENCH, "%.2f", v).trimEnd('0').trimEnd(',') + " lb"
+    }
+
+    fun lbField(kg: Double): String = (Math.round(kg * LB_PER_KG * 100) / 100.0).toString().removeSuffix(".0")
+
     /** Ex.: 31 cm → "12,2 po", 25,4 cm → "10 po". */
     fun fmtIn(cm: Double): String {
         val v = Math.round(cm / CM_PER_IN * 10) / 10.0

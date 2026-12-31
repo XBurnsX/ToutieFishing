@@ -47,6 +47,7 @@ constructor(
     private val sessionDao: com.toutie.fishing.core.local.db.SessionDao,
     equipmentDao: EquipmentDao,
     private val holder: CurrentWeatherHolder,
+    private val settings: com.toutie.fishing.feature.settings.AppSettings,
     coffre: CoffreRepository,
     preset: SessionPreset,
 ) : ViewModel() {
@@ -80,7 +81,7 @@ constructor(
                 val rodMin = ozTextToGrams(rs?.optString("leurre_min_oz"))
                 val rodMax = ozTextToGrams(rs?.optString("leurre_max_oz"))
                 val spotSpecies = spot?.species?.split(",")?.filter { it.isNotBlank() }?.toSet().orEmpty()
-                val target = p.species ?: spotSpecies.ifEmpty { setOf("Truite mouchetée") }
+                val target = p.species ?: spotSpecies.ifEmpty { setOf(settings.defaultSpecies.value) }
                 val ranked =
                     rankLures(
                         lures = lures,

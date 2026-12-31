@@ -84,6 +84,26 @@ object Migrations {
             }
         }
 
+    val MIGRATION_16_17: Migration =
+        object : Migration(16, 17) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE logbooks ADD COLUMN sky TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE logbooks ADD COLUMN tempC REAL")
+                db.execSQL("ALTER TABLE logbooks ADD COLUMN windKmh REAL")
+                db.execSQL("ALTER TABLE logbooks ADD COLUMN pressureHpa REAL")
+            }
+        }
+
+    val MIGRATION_15_16: Migration =
+        object : Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE session_catches ADD COLUMN sky TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE session_catches ADD COLUMN tempC REAL")
+                db.execSQL("ALTER TABLE session_catches ADD COLUMN windKmh REAL")
+                db.execSQL("ALTER TABLE session_catches ADD COLUMN pressureHpa REAL")
+            }
+        }
+
     val MIGRATION_14_15: Migration =
         object : Migration(14, 15) {
             override fun migrate(db: SupportSQLiteDatabase) {

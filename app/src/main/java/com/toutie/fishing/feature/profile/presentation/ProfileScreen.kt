@@ -74,6 +74,7 @@ fun ProfileScreen(
     onStatsClick: () -> Unit = {},
     onSpotsClick: () -> Unit = {},
     onBackupClick: () -> Unit = {},
+    onSettingsClick: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val state by viewModel.state.collectAsState()
@@ -131,6 +132,7 @@ fun ProfileScreen(
         onStatsClick = onStatsClick,
         onSpotsClick = onSpotsClick,
         onBackupClick = onBackupClick,
+        onSettingsClick = onSettingsClick,
         planValue =
             if (state.isPlus) "ToutieFishing"
             else "Aucune limite",
@@ -184,6 +186,7 @@ fun ProfileContent(
     onStatsClick: () -> Unit = {},
     onSpotsClick: () -> Unit = {},
     onBackupClick: () -> Unit = {},
+    onSettingsClick: () -> Unit = {},
     planValue: String,
     onPlanClick: () -> Unit,
     onExportDataClick: () -> Unit,
@@ -222,7 +225,7 @@ fun ProfileContent(
             ProfileMenuRow(Icons.Filled.LocationOn, "Mes spots", onSpotsClick)
             ProfileMenuRow(Icons.Filled.Save, "Sauvegarde", onBackupClick)
             Spacer(Modifier.height(24.dp))
-            ProfileMenuRow(Icons.Filled.Settings, "Paramètres", soon)
+            ProfileMenuRow(Icons.Filled.Settings, "Paramètres", onSettingsClick)
         }
         if (isLoading) {
             FishFullscreenLoading()

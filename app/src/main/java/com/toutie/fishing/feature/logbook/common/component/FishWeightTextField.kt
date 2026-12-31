@@ -52,7 +52,7 @@ fun FishWeightTextField(
                 onValueChange(it)
             }
         },
-        label = "Poids (kg)",
+        label = "Poids (lb)",
         leadingIcon = {
             Icon(imageVector = Icons.Outlined.MonitorWeight, contentDescription = null)
         },

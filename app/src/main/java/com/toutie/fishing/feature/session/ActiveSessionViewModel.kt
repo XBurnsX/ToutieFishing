@@ -219,6 +219,7 @@ constructor(
 
     fun addCatch(d: CatchDraft) {
         val s = ui.value.session ?: return
+        val w = ui.value.weather?.current
         viewModelScope.launch {
             sessionDao.insertCatch(
                 SessionCatchEntity(
@@ -233,6 +234,10 @@ constructor(
                     note = d.note,
                     lat = d.lat,
                     lng = d.lng,
+                    sky = skyCategory(w?.weatherCode),
+                    tempC = w?.temperature2m,
+                    windKmh = w?.windSpeed10m,
+                    pressureHpa = w?.pressureMsl,
                 )
             )
         }

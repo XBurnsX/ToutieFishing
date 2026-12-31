@@ -67,6 +67,9 @@ data class StatsData(
     val lures: List<StatLure>,
     val spots: List<StatGroup>,
     val skies: List<StatGroup>,
+    val temps: List<StatGroup>,
+    val winds: List<StatGroup>,
+    val pressures: List<StatGroup>,
     val rods: List<StatGroup>,
     val speciesAvailable: List<String>,
     val release: ReleaseRow,
@@ -192,6 +195,16 @@ fun computeStats(
         }.filter { it.name.isNotBlank() }
             .sortedWith(compareByDescending<StatGroup> { it.perHour != null }.thenByDescending { it.perHour ?: 0.0 }.thenByDescending { it.catches })
 
+    // Tranches météo: dans l'ordre naturel (pas triées par rendement), seulement celles où il y a eu des sorties.
+    fun buckets(value: (SessionEntity) -> Double?, edges: List<Double>, labels: List<String>): List<StatGroup> =
+        ss.mapNotNull { s -> value(s)?.let { v -> edges.count { v >= it } to s } }
+            .groupBy({ it.first }, { it.second })
+            .toSortedMap()
+            .map { (i, l) ->
+                val lid = l.map { it.id }.toSet()
+                StatGroup(labels[i], l.size, cs.count { it.sessionId in lid }, l.sumOf { fishingMs(it, now) })
+            }
+
     val spotsById = spots.associateBy { it.id }
     val spotKey = { s: SessionEntity -> s.spotId ?: s.spotName.takeIf { n -> n.isNotBlank() && n != "Sans spot" } }
     val spotLabel = { l: List<SessionEntity> ->
@@ -235,6 +248,9 @@ fun computeStats(
         lures = lures,
         spots = group(spotKey, spotLabel),
         skies = group({ it.sky.takeIf { k -> k.isNotBlank() } }, { it.first().sky }),
+        temps = buckets({ it.tempC }, listOf(5.0, 10.0, 15.0, 20.0), listOf("Moins de 5 °C", "5 à 10 °C", "10 à 15 °C", "15 à 20 °C", "20 °C et plus")),
+        winds = buckets({ it.windKmh }, listOf(10.0, 20.0), listOf("Vent sous 10 km/h", "Vent 10 à 20 km/h", "Vent 20 km/h et plus")),
+        pressures = buckets({ it.pressureHpa }, listOf(1005.0, 1015.0), listOf("Pression sous 1005 hPa", "Pression 1005 à 1015 hPa", "Pression 1015 hPa et plus")),
         rods = group({ it.rodId }, rodLabel),
         speciesAvailable = available,
         release = release("Toutes", cs),

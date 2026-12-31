@@ -113,6 +113,7 @@ fun MainNavigator() {
             Route.ProfileScreen.route,
             Route.StatsScreen.route,
             Route.BackupScreen.route,
+            Route.SettingsScreen.route,
             Route.SpotsScreen.route,
             Route.SpotDetailScreen.route,
             Route.EquipmentScreen.route,
@@ -290,6 +291,7 @@ fun MainNavigator() {
                     onStatsClick = { navController.navigate(Route.StatsScreen.route) },
                     onSpotsClick = { navController.navigate(Route.SpotsScreen.route) },
                     onBackupClick = { navController.navigate(Route.BackupScreen.route) },
+                    onSettingsClick = { navController.navigate(Route.SettingsScreen.route) },
                 )
             }
             slideHorizontallyAnimationComposable(route = Route.CatchDetailScreen.route) {
@@ -428,6 +430,18 @@ fun MainNavigator() {
                         )
                 }
                 com.toutie.fishing.feature.stats.StatsScreen()
+            }
+
+            slideHorizontallyAnimationComposable(route = Route.SettingsScreen.route) {
+                LaunchedEffect(key1 = Unit) {
+                    scaffoldViewState =
+                        ScaffoldViewState(
+                            topAppBarTitle = "Paramètres",
+                            navigationIcon = null,
+                            onBackClick = { if (navController.canGoBack) navController.navigateUp() },
+                        )
+                }
+                com.toutie.fishing.feature.settings.SettingsScreen(onBackupClick = { navController.navigate(Route.BackupScreen.route) })
             }
 
             slideHorizontallyAnimationComposable(route = Route.BackupScreen.route) {

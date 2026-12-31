@@ -171,6 +171,18 @@ fun StatsScreen(viewModel: StatsViewModel = hiltViewModel()) {
             Title("Selon le ciel")
             d.skies.forEach { GroupRow(it) }
         }
+        if (d.temps.isNotEmpty()) {
+            Title("Selon la température")
+            d.temps.forEach { GroupRow(it) }
+        }
+        if (d.winds.isNotEmpty()) {
+            Title("Selon le vent")
+            d.winds.forEach { GroupRow(it) }
+        }
+        if (d.pressures.isNotEmpty()) {
+            Title("Selon la pression")
+            d.pressures.forEach { GroupRow(it) }
+        }
         if (d.rods.isNotEmpty()) {
             Title("Mes cannes")
             d.rods.forEach { GroupRow(it) }

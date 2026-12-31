@@ -79,7 +79,14 @@ constructor(
                             .uploadImage(compressed, System.currentTimeMillis().toString())
                             .data
                 } else logbook.fotoIkan
-            dao.upsertLogbook(logbook.toEntity(id, photo))
+            // L'écran de modification ne connaît pas la météo de la prise: on garde celle déjà enregistrée.
+            val old = dao.getLogbook(id)
+            val edited = logbook.toEntity(id, photo)
+            dao.upsertLogbook(
+                if (old != null && edited.sky.isBlank() && edited.tempC == null && edited.windKmh == null && edited.pressureHpa == null)
+                    edited.copy(sky = old.sky, tempC = old.tempC, windKmh = old.windKmh, pressureHpa = old.pressureHpa)
+                else edited
+            )
             if (lat != null && lon != null) {
                 dao.deleteMapsForLogbook(id)
                 dao.upsertMap(
@@ -114,6 +121,10 @@ constructor(
             umpan = umpan,
             dilepaskan = dilepaskan,
             catatan = catatan,
+            sky = sky ?: "",
+            tempC = tempC,
+            windKmh = windKmh,
+            pressureHpa = pressureHpa,
         )
 
     private fun LogbookEntity.toResponse() =
@@ -130,6 +141,10 @@ constructor(
             umpan = umpan,
             dilepaskan = dilepaskan,
             catatan = catatan,
+            sky = sky.ifBlank { null },
+            tempC = tempC,
+            windKmh = windKmh,
+            pressureHpa = pressureHpa,
         )
 
     private fun MapEntity.toResponse() =

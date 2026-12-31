@@ -19,6 +19,10 @@ internal fun LogbookResponse.toLogbook() =
         umpan = this.umpan,
         dilepaskan = this.dilepaskan,
         catatan = this.catatan,
+        sky = this.sky,
+        tempC = this.tempC,
+        windKmh = this.windKmh,
+        pressureHpa = this.pressureHpa,
     )
 
 internal fun MapResponse.toMap() =

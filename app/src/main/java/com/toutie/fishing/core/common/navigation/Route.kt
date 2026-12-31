@@ -40,6 +40,8 @@ sealed class Route(val route: String) {
 
     data object BackupScreen : Route("backupScreen")
 
+    data object SettingsScreen : Route("settingsScreen")
+
     data object EquipmentScreen : Route("equipmentScreen")
 
     data object EquipmentCategoryScreen : Route("equipmentCategory/{category}")

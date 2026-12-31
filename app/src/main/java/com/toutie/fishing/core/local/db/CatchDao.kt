@@ -16,6 +16,8 @@ interface CatchDao {
 
     @Upsert suspend fun upsertLogbook(entity: LogbookEntity)
 
+    @Query("SELECT * FROM logbooks WHERE id = :id") suspend fun getLogbook(id: String): LogbookEntity?
+
     @Upsert suspend fun upsertMap(entity: MapEntity)
 
     @Query("DELETE FROM logbooks WHERE id = :id") suspend fun deleteLogbook(id: String)

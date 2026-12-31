@@ -166,8 +166,8 @@ fun CatchesListItem(
 
                 val details = buildList {
                     add("Pêchée" to "${logbook?.jumlahIkan ?: "N/A"}")
-                    logbook?.beratIkan?.let { add("Poids" to "$it kg") }
-                    logbook?.panjangIkan?.let { add("Longueur" to "$it cm") }
+                    logbook?.beratIkan?.let { add("Poids" to com.toutie.fishing.core.Units.fmtLbFromKg(it)) }
+                    logbook?.panjangIkan?.let { add("Longueur" to com.toutie.fishing.core.Units.fmtIn(it)) }
                     add("Localisation" to (logbook?.tempatPenangkapan ?: "N/A"))
                 }
 
