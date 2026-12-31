@@ -243,19 +243,20 @@ private fun LureRow(l: EquipmentEntity, extra: String, heavy: Boolean, enabled: 
 }
 
 @Composable
-fun SessionCatchItem(c: CatchRow, modifier: Modifier = Modifier) {
+fun SessionCatchItem(c: CatchRow, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     val fmt = remember { java.text.SimpleDateFormat("d MMM yyyy · HH:mm", java.util.Locale.FRENCH) }
     Column(
         modifier.fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .border(1.dp, Color(0xFF2A2C33), RoundedCornerShape(14.dp))
             .background(Color(0xFF16171C))
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(14.dp)
     ) {
         Text(c.species, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         val size =
             listOfNotNull(
-                c.lengthCm?.let { "${if (it % 1.0 == 0.0) it.toInt() else it} cm" },
+                c.lengthCm?.let { com.toutie.fishing.core.Units.fmtIn(it) },
                 c.weightLb?.let { "${if (it % 1.0 == 0.0) it.toInt() else it} lb" },
                 c.released?.let { if (it) "relâchée" else "gardée" },
             )

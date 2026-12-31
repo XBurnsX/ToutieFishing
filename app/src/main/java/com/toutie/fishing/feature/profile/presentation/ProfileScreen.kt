@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Phishing
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -72,6 +73,7 @@ fun ProfileScreen(
     onEquipmentClick: () -> Unit = {},
     onStatsClick: () -> Unit = {},
     onSpotsClick: () -> Unit = {},
+    onBackupClick: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val state by viewModel.state.collectAsState()
@@ -128,6 +130,7 @@ fun ProfileScreen(
         onEquipmentClick = onEquipmentClick,
         onStatsClick = onStatsClick,
         onSpotsClick = onSpotsClick,
+        onBackupClick = onBackupClick,
         planValue =
             if (state.isPlus) "ToutieFishing"
             else "Aucune limite",
@@ -180,6 +183,7 @@ fun ProfileContent(
     onEquipmentClick: () -> Unit = {},
     onStatsClick: () -> Unit = {},
     onSpotsClick: () -> Unit = {},
+    onBackupClick: () -> Unit = {},
     planValue: String,
     onPlanClick: () -> Unit,
     onExportDataClick: () -> Unit,
@@ -216,6 +220,7 @@ fun ProfileContent(
             ProfileMenuRow(Icons.Filled.BarChart, "Mes statistiques", onStatsClick)
             ProfileMenuRow(Icons.Filled.Phishing, "Mon équipement", onEquipmentClick)
             ProfileMenuRow(Icons.Filled.LocationOn, "Mes spots", onSpotsClick)
+            ProfileMenuRow(Icons.Filled.Save, "Sauvegarde", onBackupClick)
             Spacer(Modifier.height(24.dp))
             ProfileMenuRow(Icons.Filled.Settings, "Paramètres", soon)
         }

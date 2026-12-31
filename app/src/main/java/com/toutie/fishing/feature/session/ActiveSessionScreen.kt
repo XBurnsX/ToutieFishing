@@ -221,7 +221,7 @@ fun ActiveSessionScreen(viewModel: ActiveSessionViewModel = hiltViewModel(), onC
                     ui.catches.forEach { c ->
                         val bits =
                             listOfNotNull(
-                                c.lengthCm?.let { String.format(Locale.FRENCH, "%.0f cm", it) },
+                                c.lengthCm?.let { com.toutie.fishing.core.Units.fmtIn(it) },
                                 c.weightLb?.let { String.format(Locale.FRENCH, "%.1f lb", it) },
                                 when (c.released) { true -> "relâchée"; false -> "gardée"; null -> null },
                                 c.place.takeIf { it.isNotBlank() },

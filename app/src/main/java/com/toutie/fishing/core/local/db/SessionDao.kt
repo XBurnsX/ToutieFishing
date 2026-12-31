@@ -32,6 +32,10 @@ interface SessionDao {
 
     @Query("DELETE FROM session_catches WHERE id = :id") suspend fun deleteCatch(id: Long)
 
+    @Query("SELECT * FROM session_catches WHERE id = :id") suspend fun getCatch(id: Long): SessionCatchEntity?
+
+    @Update suspend fun updateCatch(item: SessionCatchEntity)
+
     @Query("SELECT * FROM session_lure_uses WHERE sessionId = :id ORDER BY startedAt ASC")
     fun observeUses(id: Long): Flow<List<SessionLureUseEntity>>
 

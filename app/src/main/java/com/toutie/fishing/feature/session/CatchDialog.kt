@@ -125,7 +125,7 @@ fun CatchDialog(
                     earlier.forEach { c ->
                         if (c.lat != null && c.lng != null) {
                             Marker(
-                                state = rememberMarkerState(key = "c${c.id}", position = LatLng(c.lat, c.lng)),
+                                state = remember(c.id, c.lat, c.lng) { com.google.maps.android.compose.MarkerState(LatLng(c.lat, c.lng)) },
                                 title = c.species,
                                 icon = dot,
                                 anchor = androidx.compose.ui.geometry.Offset(0.5f, 0.5f),
@@ -165,7 +165,7 @@ fun CatchDialog(
                     OutlinedTextField(
                         value = length,
                         onValueChange = { length = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' } },
-                        label = { Text("Longueur (cm)") },
+                        label = { Text("Longueur (po)") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f),
@@ -213,7 +213,7 @@ fun CatchDialog(
                         onSave(
                             CatchDraft(
                                 species = species,
-                                lengthCm = length.replace(',', '.').toDoubleOrNull(),
+                                lengthCm = length.replace(',', '.').toDoubleOrNull()?.let { com.toutie.fishing.core.Units.inToCm(it) },
                                 weightLb = weight.replace(',', '.').toDoubleOrNull(),
                                 released = released,
                                 place = place.trim(),

@@ -305,7 +305,8 @@ fun MapScreen(
         ) {
             spots.forEach { spot ->
                 Marker(
-                    state = rememberMarkerState(key = "spot-${spot.id}", position = LatLng(spot.lat, spot.lng)),
+                    // remember(id, lat, lng): sans ça, un spot ajouté en tête de liste héritait de la position du spot précédent.
+                    state = remember(spot.id, spot.lat, spot.lng) { com.google.maps.android.compose.MarkerState(LatLng(spot.lat, spot.lng)) },
                     title = spot.name,
                     snippet = spot.waterType,
                     icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_AZURE),
@@ -319,9 +320,9 @@ fun MapScreen(
             val dot = remember { com.toutie.fishing.feature.map.catchDot(dotDensity) }
             spotCatches.forEach { c ->
                 Marker(
-                    state = rememberMarkerState(key = "catch-${c.id}", position = LatLng(c.lat!!, c.lng!!)),
+                    state = remember(c.id, c.lat, c.lng) { com.google.maps.android.compose.MarkerState(LatLng(c.lat!!, c.lng!!)) },
                     title = c.species,
-                    snippet = listOfNotNull(c.lengthCm?.let { "${if (it % 1.0 == 0.0) it.toInt() else it} cm" }, c.lureName.takeIf { it.isNotBlank() }, c.place.takeIf { it.isNotBlank() }).joinToString(" · "),
+                    snippet = listOfNotNull(c.lengthCm?.let { com.toutie.fishing.core.Units.fmtIn(it) }, c.lureName.takeIf { it.isNotBlank() }, c.place.takeIf { it.isNotBlank() }).joinToString(" · "),
                     icon = dot,
                     anchor = androidx.compose.ui.geometry.Offset(0.5f, 0.5f),
                     zIndex = com.toutie.fishing.feature.map.Z_CATCH,

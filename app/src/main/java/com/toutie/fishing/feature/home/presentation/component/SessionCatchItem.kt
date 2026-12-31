@@ -35,7 +35,7 @@ fun SessionCatchItem(c: SessionCatchEntity, modifier: Modifier = Modifier) {
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            c.lengthCm?.let { Text("${it.toInt()} cm", style = MaterialTheme.typography.bodyMedium) }
+            c.lengthCm?.let { Text(com.toutie.fishing.core.Units.fmtIn(it), style = MaterialTheme.typography.bodyMedium) }
             Text(date, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
         }
     }

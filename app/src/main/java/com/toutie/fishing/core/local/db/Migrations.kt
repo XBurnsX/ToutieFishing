@@ -84,6 +84,14 @@ object Migrations {
             }
         }
 
+    val MIGRATION_14_15: Migration =
+        object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE sessions ADD COLUMN startScore INTEGER")
+                db.execSQL("ALTER TABLE sessions ADD COLUMN startScoreParts TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
     val MIGRATION_13_14: Migration =
         object : Migration(13, 14) {
             override fun migrate(db: SupportSQLiteDatabase) {

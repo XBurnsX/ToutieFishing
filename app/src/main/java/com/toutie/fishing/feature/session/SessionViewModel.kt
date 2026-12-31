@@ -46,7 +46,7 @@ constructor(
     spotDao: SpotDao,
     private val sessionDao: com.toutie.fishing.core.local.db.SessionDao,
     equipmentDao: EquipmentDao,
-    holder: CurrentWeatherHolder,
+    private val holder: CurrentWeatherHolder,
     coffre: CoffreRepository,
     preset: SessionPreset,
 ) : ViewModel() {
@@ -140,6 +140,11 @@ constructor(
                         tempC = u.weather?.current?.temperature2m,
                         windKmh = u.weather?.current?.windSpeed10m,
                         pressureHpa = u.weather?.current?.pressureMsl,
+                        // Score annoncé au départ, seulement s'il a été calculé il y a moins de 3 heures.
+                        startScore = holder.lastScore?.takeIf { now - holder.lastScoreAt < 3 * 3_600_000L }?.total,
+                        startScoreParts =
+                            holder.lastScore?.takeIf { now - holder.lastScoreAt < 3 * 3_600_000L }
+                                ?.parts?.let { "${it.light},${it.wind},${it.rain},${it.pressure},${it.water}" }.orEmpty(),
                     )
                 )
             if (lureId != null) {

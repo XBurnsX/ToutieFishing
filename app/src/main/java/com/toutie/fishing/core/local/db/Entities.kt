@@ -88,6 +88,10 @@ data class SessionEntity(
     val tempC: Double? = null,
     val windKmh: Double? = null,
     val pressureHpa: Double? = null,
+    /** Score de pêche annoncé au départ (0 à 100), gardé pour le comparer au rendement réel. */
+    val startScore: Int? = null,
+    /** Points par facteur au départ: lumière,vent,pluie,pression,eau. */
+    @androidx.room.ColumnInfo(defaultValue = "") val startScoreParts: String = "",
 )
 
 @Entity(tableName = "session_catches")

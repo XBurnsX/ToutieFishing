@@ -171,6 +171,7 @@ constructor(
             try {
                 val result = scoreRepository.load(lat, lon)
                 _scoreState.value = ScoreUiState(isLoading = false, result = result)
+                weatherHolder.setScore(result?.now)
             } catch (e: Exception) {
                 Timber.tag("Score").e(e)
                 _scoreState.value = _scoreState.value.copy(isLoading = false)

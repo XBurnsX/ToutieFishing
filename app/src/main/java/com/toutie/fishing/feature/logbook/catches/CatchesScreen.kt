@@ -12,6 +12,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -48,7 +49,7 @@ fun CatchesScreen(
     val searchQuery by viewModel.searchQuery.collectAsState()
     val logbooks by viewModel.filteredLogbooks.collectAsState()
     val sessionVm: com.toutie.fishing.feature.session.SessionCatchesViewModel = hiltViewModel()
-    val sessionRows by sessionVm.rows.collectAsState()
+    val sessionRowsAll by sessionVm.rows.collectAsState()
 
     val moreOptionBottomSheetState = rememberModalBottomSheetState()
     var showMoreOptionBottomSheet by rememberSaveable { mutableStateOf(false) }
@@ -62,7 +63,35 @@ fun CatchesScreen(
     val filterOptionsBottomSheetState = rememberModalBottomSheetState()
     var showFilterOptionsBottomSheet by rememberSaveable { mutableStateOf(false) }
     val selectedFilterState by viewModel.filterState.collectAsState()
-    val availableBaits by viewModel.availableBaits.collectAsState()
+    val oldBaits by viewModel.availableBaits.collectAsState()
+    val availableBaits = (oldBaits + sessionRowsAll.mapNotNull { it.lureName.trim().takeIf { n -> n.isNotEmpty() } }).distinct().sorted()
+
+    // Même recherche, mêmes filtres et même tri que pour l'ancien journal.
+    val sessionRows =
+        remember(sessionRowsAll, searchQuery, selectedFilterState, selectedSortOption) {
+            val q = searchQuery.trim().lowercase()
+            sessionRowsAll
+                .filter { r ->
+                    q.isEmpty() ||
+                        listOf(r.species, r.spotName, r.place, r.lureName, r.note).any { q in it.lowercase() }
+                }
+                .filter { r ->
+                    when (selectedFilterState.releaseFilter) {
+                        ReleaseFilter.ALL -> true
+                        ReleaseFilter.RELEASED -> r.released == true
+                        ReleaseFilter.KEPT -> r.released == false
+                    }
+                }
+                .filter { r -> selectedFilterState.selectedBaits.isEmpty() || r.lureName.trim() in selectedFilterState.selectedBaits }
+                .let { l ->
+                    when (selectedSortOption) {
+                        SortBy.LATEST -> l.sortedByDescending { it.at }
+                        SortBy.OLDEST -> l.sortedBy { it.at }
+                        SortBy.FISH_NAME -> l.sortedBy { it.species }
+                        SortBy.LOCATION -> l.sortedBy { it.spotName }
+                    }
+                }
+        }
 
     LaunchedEffect(key1 = Unit) {
         viewModel.eventFlow.collectLatest { event ->

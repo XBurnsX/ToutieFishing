@@ -172,11 +172,18 @@ fun HomeStats(
     val mine = catches.filter { it.at >= cutoff }
     val bestCm = mine.mapNotNull { it.lengthCm }.maxOrNull()
     val bestLb = mine.mapNotNull { it.weightLb }.maxOrNull()
+    // Une même espèce présente dans les deux sources n'est comptée qu'une fois, et la meilleure
+    // prise est comparée dans une seule unité (kg), pas moitié en kg moitié en lb.
+    val oldSpecies = logbooks.filterByRange(selectedRange)?.filterNotNull()?.mapNotNull { it.jenisIkan?.trim()?.lowercase() }.orEmpty()
+    val allSpecies = (oldSpecies + mine.map { it.species.trim().lowercase() }).distinct()
+    // L'ancien journal garde ses poids en kg; on affiche tout en livres.
+    val bestLbAll = listOfNotNull(old.bestWeight?.let { it * 2.20462262 }, bestLb).maxOrNull()
     val stats =
         old.copy(
             totalCatches = old.totalCatches + mine.size,
-            speciesCount = old.speciesCount + mine.map { it.species }.distinct().size,
+            speciesCount = allSpecies.size,
             releasedCount = old.releasedCount + mine.count { it.released == true },
+            bestWeight = bestLbAll,
         )
     val gap = MaterialTheme.spacing.small
 
@@ -227,9 +234,8 @@ fun HomeStats(
                     )
                 },
                 value =
-                    stats.bestWeight?.let { "${roundToDisplay(it)} kg" }
-                        ?: bestCm?.let { "${if (it % 1.0 == 0.0) it.toInt() else it} cm" }
-                        ?: bestLb?.let { "${roundToDisplay(it)} lb" }
+                    stats.bestWeight?.let { "${roundToDisplay(it)} lb" }
+                        ?: bestCm?.let { com.toutie.fishing.core.Units.fmtIn(it) }
                         ?: "–",
                 label = "Meilleure prise",
                 accent = StatAccent.PRIMARY,
@@ -301,7 +307,7 @@ private fun roundToDisplay(value: Double): String {
     return if (value == value.roundToInt().toDouble()) {
         value.roundToInt().toString()
     } else {
-        value.toString()
+        String.format(java.util.Locale.FRENCH, "%.2f", value).trimEnd('0').trimEnd(',')
     }
 }
 

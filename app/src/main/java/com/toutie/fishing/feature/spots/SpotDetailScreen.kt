@@ -113,7 +113,7 @@ fun SpotDetailScreen(
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Kpi(perHour?.let { String.format(Locale.FRENCH, "%.1f/h", it) } ?: "—", "Rendement", Modifier.weight(1f))
-                    Kpi(st.records.mapNotNull { it.maxCm }.maxOrNull()?.let { "${if (it % 1.0 == 0.0) it.toInt() else it} cm" } ?: "—", "Record", Modifier.weight(1f))
+                    Kpi(st.records.mapNotNull { it.maxCm }.maxOrNull()?.let { com.toutie.fishing.core.Units.fmtIn(it) } ?: "—", "Record", Modifier.weight(1f))
                 }
                 Text("Caractéristiques", fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
                 listOf("Courant" to sp.current, "Clarté" to sp.clarity, "Largeur" to sp.width.let { if (it.isNotBlank()) "$it m" else "" }).forEach { (k, v) ->
@@ -174,7 +174,7 @@ fun SpotDetailScreen(
                             Text("Sortie sans prise", fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
                         } else {
                             o.catches.forEach { c ->
-                                val line = listOfNotNull(c.species, c.lengthCm?.let { "${if (it % 1.0 == 0.0) it.toInt() else it} cm" }, c.released?.let { if (it) "relâchée" else "gardée" }, c.place.takeIf { it.isNotBlank() })
+                                val line = listOfNotNull(c.species, c.lengthCm?.let { com.toutie.fishing.core.Units.fmtIn(it) }, c.released?.let { if (it) "relâchée" else "gardée" }, c.place.takeIf { it.isNotBlank() })
                                 Text(line.joinToString(" · "), fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
                             }
                         }

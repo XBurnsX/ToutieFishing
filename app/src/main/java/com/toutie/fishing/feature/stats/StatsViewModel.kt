@@ -20,7 +20,7 @@ data class SolStatsUi(val loading: Boolean = false, val result: StatsAnalysis? =
 @HiltViewModel
 class StatsViewModel
 @Inject
-constructor(sessionDao: SessionDao, equipmentDao: EquipmentDao, private val analyzer: StatsAnalyzer) : ViewModel() {
+constructor(sessionDao: SessionDao, equipmentDao: EquipmentDao, spotDao: com.toutie.fishing.core.local.db.SpotDao, private val analyzer: StatsAnalyzer) : ViewModel() {
     val period = MutableStateFlow(StatsPeriod.SEASON)
     val species = MutableStateFlow<String?>(null)
 
@@ -36,6 +36,7 @@ constructor(sessionDao: SessionDao, equipmentDao: EquipmentDao, private val anal
                 sessionDao.observeAllUses(),
                 equipmentDao.observeAllWithArchived(),
                 sessionDao.observeAllPauses(),
+                spotDao.observeAll(),
             ) { values ->
                 @Suppress("UNCHECKED_CAST")
                 computeStats(
@@ -47,6 +48,7 @@ constructor(sessionDao: SessionDao, equipmentDao: EquipmentDao, private val anal
                     values[5] as List<com.toutie.fishing.core.local.db.EquipmentEntity>,
                     System.currentTimeMillis(),
                     values[6] as List<com.toutie.fishing.core.local.db.SessionPauseEntity>,
+                    values[7] as List<com.toutie.fishing.core.local.db.SpotEntity>,
                 )
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)

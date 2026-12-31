@@ -5,6 +5,7 @@ import com.toutie.fishing.core.local.db.SessionCatchEntity
 import com.toutie.fishing.core.local.db.SessionEntity
 import com.toutie.fishing.core.local.db.SessionLureUseEntity
 import com.toutie.fishing.core.local.db.SessionPauseEntity
+import com.toutie.fishing.core.local.db.SpotEntity
 import com.toutie.fishing.feature.session.lureSub
 import com.toutie.fishing.feature.session.lureTitle
 import java.util.Calendar
@@ -29,6 +30,24 @@ data class HourRate(val hour: Int, val catches: Int, val millis: Long) {
     val perHour: Double? get() = if (millis >= MIN_MS) catches * 3_600_000.0 / millis else null
 }
 
+/** Remise à l'eau en 3 états. Le pourcentage ignore les prises dont le statut est inconnu. */
+data class ReleaseRow(val species: String, val released: Int, val kept: Int, val unknown: Int) {
+    val known: Int get() = released + kept
+    val percent: Int? get() = if (known > 0) Math.round(released * 100f / known) else null
+}
+
+/** Poissons gardés (statut "gardée" explicitement coché). Le poids ne compte que les prises pesées. */
+data class HarvestRow(val name: String, val kept: Int, val weightLb: Double, val weighed: Int)
+
+data class HarvestStats(
+    val kept: Int,
+    val weightLb: Double,
+    val weighed: Int,
+    val perOuting: Double?,
+    val bySpecies: List<HarvestRow>,
+    val bySpot: List<HarvestRow>,
+)
+
 data class StatRecord(val species: String, val count: Int, val maxCm: Double?, val maxLb: Double?)
 
 data class StatsData(
@@ -50,6 +69,9 @@ data class StatsData(
     val skies: List<StatGroup>,
     val rods: List<StatGroup>,
     val speciesAvailable: List<String>,
+    val release: ReleaseRow,
+    val harvest: HarvestStats,
+    val releaseBySpecies: List<ReleaseRow>,
 )
 
 /** En dessous de ce temps d'usage, un taux de prises par heure n'est pas fiable: on ne l'affiche pas. */
@@ -78,6 +100,7 @@ fun computeStats(
     equipment: List<EquipmentEntity>,
     now: Long,
     pauses: List<SessionPauseEntity> = emptyList(),
+    spots: List<SpotEntity> = emptyList(),
 ): StatsData {
     val from =
         when (period) {
@@ -161,14 +184,40 @@ fun computeStats(
         }
             .sortedWith(compareByDescending<StatLure> { it.perHour != null }.thenByDescending { it.perHour ?: 0.0 }.thenByDescending { it.catches })
 
-    fun group(key: (SessionEntity) -> String): List<StatGroup> =
-        ss.filter { key(it).isNotBlank() }.groupBy(key).map { (k, l) ->
+    // Regroupe par identifiant (pas par nom): deux spots du même nom restent séparés, un spot renommé garde son historique.
+    fun group(key: (SessionEntity) -> Any?, label: (List<SessionEntity>) -> String): List<StatGroup> =
+        ss.filter { key(it) != null }.groupBy { key(it)!! }.map { (_, l) ->
             val lid = l.map { it.id }.toSet()
-            StatGroup(k, l.size, cs.count { it.sessionId in lid }, l.sumOf { fishingMs(it, now) })
-        }
+            StatGroup(label(l), l.size, cs.count { it.sessionId in lid }, l.sumOf { fishingMs(it, now) })
+        }.filter { it.name.isNotBlank() }
             .sortedWith(compareByDescending<StatGroup> { it.perHour != null }.thenByDescending { it.perHour ?: 0.0 }.thenByDescending { it.catches })
 
-    val rodName = { s: SessionEntity -> s.rodId?.let { lureById[it]?.name }.orEmpty() }
+    val spotsById = spots.associateBy { it.id }
+    val spotKey = { s: SessionEntity -> s.spotId ?: s.spotName.takeIf { n -> n.isNotBlank() && n != "Sans spot" } }
+    val spotLabel = { l: List<SessionEntity> ->
+        l.first().spotId?.let { spotsById[it]?.name } ?: l.maxByOrNull { it.startedAt }!!.spotName
+    }
+    val rodLabel = { l: List<SessionEntity> -> l.first().rodId?.let { lureById[it]?.name }.orEmpty() }
+
+    val keptCatches = cs.filter { it.released == false }
+    fun harvestRow(name: String, l: List<SessionCatchEntity>) =
+        HarvestRow(name, l.size, l.mapNotNull { it.weightLb }.sum(), l.count { it.weightLb != null })
+    val harvest =
+        HarvestStats(
+            kept = keptCatches.size,
+            weightLb = keptCatches.mapNotNull { it.weightLb }.sum(),
+            weighed = keptCatches.count { it.weightLb != null },
+            perOuting = if (ss.isNotEmpty()) keptCatches.size.toDouble() / ss.size else null,
+            bySpecies = keptCatches.groupBy { it.species }.map { (sp, l) -> harvestRow(sp, l) }.sortedByDescending { it.kept },
+            bySpot =
+                ss.filter { spotKey(it) != null }.groupBy { spotKey(it)!! }.map { (_, l) ->
+                    val ids = l.map { it.id }.toSet()
+                    harvestRow(spotLabel(l), keptCatches.filter { it.sessionId in ids })
+                }.filter { it.kept > 0 }.sortedByDescending { it.kept },
+        )
+
+    fun release(name: String, l: List<SessionCatchEntity>) =
+        ReleaseRow(name, l.count { it.released == true }, l.count { it.released == false }, l.count { it.released == null })
 
     return StatsData(
         fish = cs.size,
@@ -184,10 +233,13 @@ fun computeStats(
         hourSessionsSkipped = skipped,
         records = records,
         lures = lures,
-        spots = group { it.spotName.takeIf { n -> n != "Sans spot" }.orEmpty() },
-        skies = group { it.sky },
-        rods = group(rodName),
+        spots = group(spotKey, spotLabel),
+        skies = group({ it.sky.takeIf { k -> k.isNotBlank() } }, { it.first().sky }),
+        rods = group({ it.rodId }, rodLabel),
         speciesAvailable = available,
+        release = release("Toutes", cs),
+        harvest = harvest,
+        releaseBySpecies = cs.groupBy { it.species }.map { (sp, l) -> release(sp, l) }.sortedByDescending { it.released + it.kept + it.unknown },
     )
 }
 

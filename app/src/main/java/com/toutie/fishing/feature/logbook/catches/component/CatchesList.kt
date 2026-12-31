@@ -21,6 +21,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -48,6 +51,21 @@ fun CatchesList(
     sessionRows: List<com.toutie.fishing.feature.session.CatchRow> = emptyList(),
     onMoreClick: (logbook: Logbook?) -> Unit,
 ) {
+    val catchesVm: com.toutie.fishing.feature.session.SessionCatchesViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+    val editableLures by catchesVm.lures.collectAsState()
+    var editingId by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<Long?>(null) }
+    sessionRows.firstOrNull { it.id == editingId }?.let { row ->
+        com.toutie.fishing.feature.session.EditCatchDialog(
+            row = row,
+            lures = editableLures,
+            onSave = { sp, len, w, rel, place, note, lureId, at ->
+                catchesVm.saveEdit(row.id, sp, len, w, rel, place, note, lureId, at)
+                editingId = null
+            },
+            onDelete = { catchesVm.deleteCatch(row.id); editingId = null },
+            onDismiss = { editingId = null },
+        )
+    }
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         if (isLoading) {
             Box(modifier = Modifier.fillMaxSize().padding(top = 56.dp)) {
@@ -102,6 +120,7 @@ fun CatchesList(
                     com.toutie.fishing.feature.session.SessionCatchItem(
                         sessionRows[i],
                         Modifier.padding(horizontal = MaterialTheme.spacing.medium).padding(bottom = 8.dp),
+                        onClick = { editingId = sessionRows[i].id },
                     )
                 }
             }

@@ -113,7 +113,7 @@ fun StatsScreen(viewModel: StatsViewModel = hiltViewModel()) {
             listOfNotNull(
                 "Sortie moyenne ${fmtDuration(d.avgSessionMs)}",
                 "${d.outings - d.outingsWithCatch} sortie(s) sans prise",
-                d.avgCm?.let { String.format(Locale.FRENCH, "Longueur moyenne %.0f cm", it) },
+                d.avgCm?.let { "Longueur moyenne ${com.toutie.fishing.core.Units.fmtIn(it)}" },
                 d.avgLb?.let { String.format(Locale.FRENCH, "Poids moyen %.1f lb", it) },
             )
         Text(extra.joinToString(" · "), fontSize = 12.sp, color = muted)
@@ -137,7 +137,7 @@ fun StatsScreen(viewModel: StatsViewModel = hiltViewModel()) {
                         Text("${r.count} prise(s)", fontSize = 12.sp, color = muted)
                     }
                     Column(horizontalAlignment = Alignment.End) {
-                        Text(r.maxCm?.let { "${trim(it)} cm" } ?: "—", fontWeight = FontWeight.Bold)
+                        Text(r.maxCm?.let { com.toutie.fishing.core.Units.fmtIn(it) } ?: "—", fontWeight = FontWeight.Bold)
                         Text(r.maxLb?.let { "${trim(it)} lb" } ?: "—", fontSize = 12.sp, color = muted)
                     }
                 }
@@ -192,6 +192,51 @@ fun StatsScreen(viewModel: StatsViewModel = hiltViewModel()) {
                     highlightTop = true,
                     fmt = { String.format(java.util.Locale.FRENCH, "%.1f", it) },
                 )
+            }
+        }
+        if (d.fish > 0) {
+            Title("Récolte (poissons gardés)")
+            val h = d.harvest
+            Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(14.dp)).background(CardBg).padding(14.dp)) {
+                Text("${h.kept} gardé(s)", fontWeight = FontWeight.Bold)
+                Text(
+                    if (h.weighed > 0) String.format(java.util.Locale.FRENCH, "%.1f lb · %d pesé(s) sur %d", h.weightLb, h.weighed, h.kept)
+                    else "Aucun poids noté sur les poissons gardés",
+                    fontSize = 12.sp,
+                    color = muted,
+                )
+                h.perOuting?.let { Text(String.format(java.util.Locale.FRENCH, "%.1f gardé(s) par sortie", it), fontSize = 12.sp, color = muted) }
+                if (d.release.unknown > 0) Text("Les prises sans statut « gardée » cochée ne sont pas comptées.", fontSize = 12.sp, color = muted)
+            }
+            h.bySpecies.takeIf { it.size > 1 }?.forEach { sp ->
+                Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).padding(horizontal = 4.dp)) {
+                    Text(sp.name, modifier = Modifier.weight(1f))
+                    Text("${sp.kept} gardé(s)" + if (sp.weighed > 0) String.format(java.util.Locale.FRENCH, " · %.1f lb", sp.weightLb) else "", fontSize = 12.sp, color = muted)
+                }
+            }
+            if (h.bySpot.isNotEmpty()) {
+                Text("Spots les plus productifs pour la récolte", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
+                h.bySpot.take(5).forEach { sp ->
+                    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).padding(horizontal = 4.dp)) {
+                        Text(sp.name, modifier = Modifier.weight(1f))
+                        Text("${sp.kept} gardé(s)" + if (sp.weighed > 0) String.format(java.util.Locale.FRENCH, " · %.1f lb", sp.weightLb) else "", fontSize = 12.sp, color = muted)
+                    }
+                }
+            }
+            Title("Remise à l'eau")
+            val r = d.release
+            Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(14.dp)).background(CardBg).padding(14.dp)) {
+                Text(r.percent?.let { "$it % remises à l'eau" } ?: "Statut non renseigné", fontWeight = FontWeight.Bold)
+                Text("${r.released} relâchée(s) · ${r.kept} gardée(s) · ${r.unknown} non renseignée(s)", fontSize = 12.sp, color = muted)
+                if (r.unknown > 0) Text("Les prises non renseignées ne comptent pas dans le pourcentage.", fontSize = 12.sp, color = muted)
+            }
+            if (d.releaseBySpecies.size > 1) {
+                d.releaseBySpecies.forEach { sp ->
+                    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).padding(horizontal = 4.dp)) {
+                        Text(sp.species, modifier = Modifier.weight(1f))
+                        Text((sp.percent?.let { "$it %" } ?: "—") + " · ${sp.released}/${sp.known}", fontSize = 12.sp, color = muted)
+                    }
+                }
             }
         }
         if (d.hourRates.isNotEmpty()) {

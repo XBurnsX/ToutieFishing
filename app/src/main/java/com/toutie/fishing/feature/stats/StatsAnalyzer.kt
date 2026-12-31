@@ -93,7 +93,7 @@ class StatsAnalyzer @Inject constructor() {
             .put("sorties", d.outings)
             .put("sorties_avec_prises", d.outingsWithCatch)
             .put("heures_de_peche", d.millis / 3_600_000.0)
-            .put("longueur_moyenne_cm", d.avgCm ?: JSONObject.NULL)
+            .put("longueur_moyenne_po", d.avgCm?.let { Math.round(it / 2.54 * 10) / 10.0 } ?: JSONObject.NULL)
             .put("poids_moyen_lb", d.avgLb ?: JSONObject.NULL)
             .put(
                 "leurres",
@@ -105,6 +105,22 @@ class StatsAnalyzer @Inject constructor() {
                         )
                     }
                 },
+            )
+            .put(
+                "recolte_poissons_gardes",
+                JSONObject()
+                    .put("gardes", d.harvest.kept)
+                    .put("poids_total_lb_des_pesees", d.harvest.weightLb)
+                    .put("gardes_avec_poids", d.harvest.weighed)
+                    .put("gardes_par_sortie", d.harvest.perOuting ?: JSONObject.NULL),
+            )
+            .put(
+                "remise_a_l_eau",
+                JSONObject()
+                    .put("relachees", d.release.released)
+                    .put("gardees", d.release.kept)
+                    .put("non_renseignees", d.release.unknown)
+                    .put("pourcentage_relachees_parmi_les_renseignees", d.release.percent ?: JSONObject.NULL),
             )
             .put("spots", grp(d.spots))
             .put("ciel", grp(d.skies))
