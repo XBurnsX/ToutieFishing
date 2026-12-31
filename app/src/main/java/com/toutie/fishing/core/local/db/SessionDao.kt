@@ -46,6 +46,11 @@ interface SessionDao {
     @Query("SELECT * FROM session_pauses ORDER BY startedAt ASC")
     fun observeAllPauses(): Flow<List<SessionPauseEntity>>
 
+    @Insert suspend fun insertLoss(item: LureLossEntity): Long
+
+    @Query("SELECT * FROM lure_losses ORDER BY at ASC")
+    fun observeAllLosses(): Flow<List<LureLossEntity>>
+
     @Insert suspend fun insertPause(item: SessionPauseEntity): Long
 
     @Query("UPDATE session_pauses SET endedAt = :end WHERE sessionId = :sessionId AND endedAt IS NULL")

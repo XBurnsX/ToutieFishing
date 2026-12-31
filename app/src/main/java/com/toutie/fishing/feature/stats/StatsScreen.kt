@@ -163,6 +163,38 @@ fun StatsScreen(viewModel: StatsViewModel = hiltViewModel()) {
             }
         }
 
+        if (d.seasons.isNotEmpty()) {
+            Title("Saison par saison")
+            Text("Une saison va du 1er avril au 31 mars.", fontSize = 12.sp, color = muted)
+            Spacer(Modifier.height(8.dp))
+            d.seasons.forEachIndexed { i, se ->
+                val prev = d.seasons.getOrNull(i + 1)
+                Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(14.dp)).background(CardBg).padding(14.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Saison ${se.year}", fontWeight = FontWeight.Bold)
+                        Text(fmtRate(se.perHour), color = if (se.perHour != null) Green else muted)
+                    }
+                    Text(
+                        "${se.outings} sortie(s) · ${se.catches} prise(s) · ${fmtDuration(se.millis)}",
+                        fontSize = 12.sp, color = muted,
+                    )
+                    Text(
+                        "Gardés: ${se.kept}" + if (se.keptLb > 0) " · ${trim(se.keptLb)} lb" else "",
+                        fontSize = 12.sp, color = muted,
+                    )
+                    if (prev != null && se.perHour != null && prev.perHour != null) {
+                        val diff = se.perHour!! - prev.perHour!!
+                        Text(
+                            "Par rapport à ${prev.year}: ${if (diff >= 0) "+" else "−"}${trim(kotlin.math.abs(diff))} prises/h",
+                            fontSize = 12.sp, color = if (diff >= 0) Green else muted,
+                        )
+                    } else if (prev != null) {
+                        Text("Par rapport à ${prev.year}: données insuffisantes", fontSize = 12.sp, color = muted)
+                    }
+                }
+            }
+        }
+
         if (d.spots.isNotEmpty()) {
             Title("Mes spots")
             d.spots.forEach { GroupRow(it) }
@@ -170,6 +202,66 @@ fun StatsScreen(viewModel: StatsViewModel = hiltViewModel()) {
         if (d.skies.isNotEmpty()) {
             Title("Selon le ciel")
             d.skies.forEach { GroupRow(it) }
+        }
+        if (d.firstCatch.waits.isNotEmpty() || d.firstCatch.noCatch > 0) {
+            val f = d.firstCatch
+            Title("Avant la première prise")
+            Text("Temps de pêche avant la première prise de chaque sortie, pauses retirées.", fontSize = 12.sp, color = muted)
+            Spacer(Modifier.height(8.dp))
+            Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(14.dp)).background(CardBg).padding(14.dp)) {
+                if (f.waits.isNotEmpty()) {
+                    Text("Habituellement: ${fmtDuration(f.medianMs!!)}", fontWeight = FontWeight.Bold)
+                    Text("Moyenne ${fmtDuration(f.avgMs!!)} · meilleure ${fmtDuration(f.bestMs!!)} · sur ${f.waits.size} sortie(s)", fontSize = 12.sp, color = muted)
+                }
+                Text(
+                    "${f.noCatch} sortie(s) sans aucune prise" + if (f.skipped > 0) " · ${f.skipped} ignorée(s) (pauses non enregistrées)" else "",
+                    fontSize = 12.sp, color = muted,
+                )
+            }
+        }
+        if (d.lossStats.total > 0 || d.lossStats.rebuy.isNotEmpty()) {
+            val ls = d.lossStats
+            Title("Pertes et rachats")
+            Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(14.dp)).background(CardBg).padding(14.dp)) {
+                if (ls.total > 0) {
+                    Text("${ls.total} leurre(s) perdu(s) sur la période", fontWeight = FontWeight.Bold)
+                    ls.bySpot.take(3).forEach { (n, k) -> Text("Spot · $n: $k perdu(s)", fontSize = 13.sp) }
+                    ls.byLure.take(3).forEach { (n, k) -> Text("Leurre · $n: $k perdu(s)", fontSize = 13.sp) }
+                } else {
+                    Text("Aucun leurre perdu sur la période", fontWeight = FontWeight.Bold)
+                }
+                if (ls.rebuy.isNotEmpty()) {
+                    Text("À envisager de racheter:", fontSize = 12.sp, color = muted, modifier = Modifier.padding(top = 8.dp))
+                    ls.rebuy.take(5).forEach { r ->
+                        Text(
+                            "${r.title} · " + (if (r.stock == 0) "plus en stock" else "il t'en reste ${r.stock}") +
+                                " · ${r.catches} prise(s)" + if (r.lostEver > 0) " · ${r.lostEver} perdu(s) en tout" else "",
+                            fontSize = 13.sp,
+                        )
+                    }
+                }
+            }
+        }
+        if (d.fails.done > 0) {
+            val f = d.fails
+            Title("Sorties sans prise")
+            Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(14.dp)).background(CardBg).padding(14.dp)) {
+                Text("${f.empty} sortie(s) sur ${f.done} sans aucune prise (${(f.empty * 100.0 / f.done).toInt()} %)", fontWeight = FontWeight.Bold)
+                if (f.worst.isNotEmpty()) {
+                    Text("Là où ça arrive le plus (2 sorties ou plus):", fontSize = 12.sp, color = muted, modifier = Modifier.padding(top = 6.dp))
+                    f.worst.forEach { (cat, g) ->
+                        Text("$cat · ${g.name}: ${g.emptyOutings} sur ${g.doneOutings} sans prise", fontSize = 13.sp)
+                    }
+                } else {
+                    Text("Pas assez de sorties pour voir un motif.", fontSize = 12.sp, color = muted, modifier = Modifier.padding(top = 6.dp))
+                }
+            }
+        }
+        if (d.combos.isNotEmpty()) {
+            Title("Canne + leurre")
+            Text("Classées par prises par heure. Moins de 15 min d'usage: pas de taux.", fontSize = 12.sp, color = muted)
+            Spacer(Modifier.height(8.dp))
+            d.combos.forEach { GroupRow(it) }
         }
         if (d.temps.isNotEmpty()) {
             Title("Selon la température")
@@ -351,7 +443,7 @@ private fun GroupRow(g: StatGroup) {
     ) {
         Column(Modifier.weight(1f)) {
             Text(g.name, fontWeight = FontWeight.Bold)
-            Text("${g.outings} sortie(s) · ${g.catches} prise(s) · ${fmtDuration(g.millis)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("${g.outings} sortie(s) · ${g.catches} prise(s) · ${fmtDuration(g.millis)}" + if (g.emptyOutings > 0) " · ${g.emptyOutings} sans prise" else "", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text(fmtRate(g.perHour), fontSize = 12.sp, color = if (g.perHour != null) Green else MaterialTheme.colorScheme.onSurfaceVariant)
     }

@@ -114,6 +114,7 @@ fun MainNavigator() {
             Route.StatsScreen.route,
             Route.BackupScreen.route,
             Route.SettingsScreen.route,
+            Route.SolEfficacyScreen.route,
             Route.SpotsScreen.route,
             Route.SpotDetailScreen.route,
             Route.EquipmentScreen.route,
@@ -441,7 +442,22 @@ fun MainNavigator() {
                             onBackClick = { if (navController.canGoBack) navController.navigateUp() },
                         )
                 }
-                com.toutie.fishing.feature.settings.SettingsScreen(onBackupClick = { navController.navigate(Route.BackupScreen.route) })
+                com.toutie.fishing.feature.settings.SettingsScreen(
+                    onBackupClick = { navController.navigate(Route.BackupScreen.route) },
+                    onSolEfficacyClick = { navController.navigate(Route.SolEfficacyScreen.route) },
+                )
+            }
+
+            slideHorizontallyAnimationComposable(route = Route.SolEfficacyScreen.route) {
+                LaunchedEffect(key1 = Unit) {
+                    scaffoldViewState =
+                        ScaffoldViewState(
+                            topAppBarTitle = "Efficacité de Sol",
+                            navigationIcon = null,
+                            onBackClick = { if (navController.canGoBack) navController.navigateUp() },
+                        )
+                }
+                com.toutie.fishing.feature.settings.SolEfficacyScreen()
             }
 
             slideHorizontallyAnimationComposable(route = Route.BackupScreen.route) {

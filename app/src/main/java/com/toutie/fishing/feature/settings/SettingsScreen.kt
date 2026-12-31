@@ -30,7 +30,7 @@ class SettingsViewModel @Inject constructor(val settings: AppSettings) : ViewMod
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(onBackupClick: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(onBackupClick: () -> Unit, onSolEfficacyClick: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
     val species by viewModel.settings.defaultSpecies.collectAsState()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
         Text("Espèce par défaut", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
@@ -48,6 +48,14 @@ fun SettingsScreen(onBackupClick: () -> Unit, viewModel: SettingsViewModel = hil
             "Longueur des prises en pouces, poids des prises en livres, poids des leurres en grammes. Ces unités sont fixes.",
             modifier = Modifier.padding(top = 4.dp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        Text("Sol", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 28.dp))
+        Text(
+            "Est-ce que les suggestions de Sol marchent vraiment pour toi",
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onSolEfficacyClick).padding(vertical = 14.dp),
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.SemiBold,
         )
 
         Text("Données", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 28.dp))

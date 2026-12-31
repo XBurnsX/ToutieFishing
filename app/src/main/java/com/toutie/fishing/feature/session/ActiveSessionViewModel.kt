@@ -258,6 +258,13 @@ constructor(
         val left = (lure.quantity - 1).coerceAtLeast(0)
         viewModelScope.launch {
             equipmentDao.update(lure.copy(quantity = left, lostCount = lure.lostCount + 1))
+            ui.value.session?.let { s ->
+                sessionDao.insertLoss(
+                    com.toutie.fishing.core.local.db.LureLossEntity(
+                        lureId = lure.id, sessionId = s.id, at = System.currentTimeMillis(), spotId = s.spotId, spotName = s.spotName,
+                    )
+                )
+            }
             // Le chrono de ce leurre s'arrête tout de suite; la session, elle, continue.
             val now = System.currentTimeMillis()
             ui.value.uses.lastOrNull { it.lureId == lure.id && it.endedAt == null }?.let { u ->
@@ -273,7 +280,7 @@ constructor(
         if (s.currentLureId == lureId) return
         viewModelScope.launch {
             sessionDao.update(s.copy(currentLureId = lureId))
-            sessionDao.insertUse(SessionLureUseEntity(sessionId = id, lureId = lureId, startedAt = System.currentTimeMillis()))
+            sessionDao.insertUse(SessionLureUseEntity(sessionId = id, lureId = lureId, startedAt = System.currentTimeMillis(), suggestedRank = ui.value.suggestions.indexOfFirst { it.first.lure.id == lureId } + 1))
         }
     }
 

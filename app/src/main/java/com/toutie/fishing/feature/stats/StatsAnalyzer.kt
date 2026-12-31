@@ -81,7 +81,7 @@ class StatsAnalyzer @Inject constructor() {
             JSONArray().also { a ->
                 l.forEach { g ->
                     a.put(
-                        JSONObject().put("nom", g.name).put("sorties", g.outings).put("prises", g.catches)
+                        JSONObject().put("nom", g.name).put("sorties", g.outings).put("sorties_sans_prise", g.emptyOutings).put("prises", g.catches)
                             .put("heures_de_peche", g.millis / 3_600_000.0).put("prises_par_heure", g.perHour ?: JSONObject.NULL)
                     )
                 }
@@ -123,11 +123,45 @@ class StatsAnalyzer @Inject constructor() {
                     .put("pourcentage_relachees_parmi_les_renseignees", d.release.percent ?: JSONObject.NULL),
             )
             .put("spots", grp(d.spots))
+            .put(
+                "saisons",
+                JSONArray().also { a ->
+                    d.seasons.forEach { se ->
+                        a.put(
+                            JSONObject().put("saison", se.year).put("sorties", se.outings).put("prises", se.catches)
+                                .put("gardes", se.kept).put("poids_garde_lb", se.keptLb)
+                                .put("minutes_de_peche", se.millis / 60_000).put("prises_par_heure", se.perHour ?: JSONObject.NULL)
+                        )
+                    }
+                },
+            )
             .put("ciel", grp(d.skies))
             .put("temperature", grp(d.temps))
             .put("vent", grp(d.winds))
             .put("pression", grp(d.pressures))
+            .put(
+                "avant_la_premiere_prise",
+                JSONObject()
+                    .put("mediane_minutes", d.firstCatch.medianMs?.let { it / 60_000 } ?: JSONObject.NULL)
+                    .put("moyenne_minutes", d.firstCatch.avgMs?.let { it / 60_000 } ?: JSONObject.NULL)
+                    .put("meilleure_minutes", d.firstCatch.bestMs?.let { it / 60_000 } ?: JSONObject.NULL)
+                    .put("sorties_avec_prise", d.firstCatch.waits.size)
+                    .put("sorties_sans_prise", d.firstCatch.noCatch),
+            )
+            .put(
+                "pertes_de_leurres",
+                JSONObject().put("total_periode", d.lossStats.total)
+                    .put("par_spot", JSONObject().also { o -> d.lossStats.bySpot.forEach { (n, k) -> o.put(n, k) } })
+                    .put("par_leurre", JSONObject().also { o -> d.lossStats.byLure.forEach { (n, k) -> o.put(n, k) } })
+                    .put(
+                        "a_racheter",
+                        JSONArray().also { a ->
+                            d.lossStats.rebuy.forEach { r -> a.put(JSONObject().put("leurre", r.title).put("en_stock", r.stock).put("prises", r.catches).put("perdus_en_tout", r.lostEver)) }
+                        },
+                    ),
+            )
             .put("cannes", grp(d.rods))
+            .put("canne_et_leurre", grp(d.combos))
             .put("prises_par_mois", JSONObject().also { o -> d.months.forEach { (m, n) -> o.put(m, n) } })
             .put(
                 "rendement_par_tranche_de_2h",

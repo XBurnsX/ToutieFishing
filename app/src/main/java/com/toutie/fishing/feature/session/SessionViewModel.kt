@@ -149,7 +149,7 @@ constructor(
                     )
                 )
             if (lureId != null) {
-                sessionDao.insertUse(com.toutie.fishing.core.local.db.SessionLureUseEntity(sessionId = id, lureId = lureId, startedAt = now))
+                sessionDao.insertUse(com.toutie.fishing.core.local.db.SessionLureUseEntity(sessionId = id, lureId = lureId, startedAt = now, suggestedRank = (u.suggestions.indexOfFirst { it.first.lure.id == lureId } + 1)))
             }
             onStarted(id)
         }

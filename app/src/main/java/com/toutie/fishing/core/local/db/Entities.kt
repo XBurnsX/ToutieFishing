@@ -120,6 +120,17 @@ data class SessionCatchEntity(
     val pressureHpa: Double? = null,
 )
 
+/** Un leurre perdu en pêche: quand, pendant quelle sortie et à quel spot. */
+@Entity(tableName = "lure_losses")
+data class LureLossEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val lureId: Long,
+    val sessionId: Long,
+    val at: Long,
+    val spotId: Long?,
+    val spotName: String,
+)
+
 /** Une pause de session: début et fin réels, pour savoir à quelle heure on pêchait vraiment. */
 @Entity(tableName = "session_pauses")
 data class SessionPauseEntity(
@@ -138,4 +149,6 @@ data class SessionLureUseEntity(
     val pausedMs: Long = 0,
     /** Fin d'utilisation du leurre avant le prochain changement (ex.: leurre perdu). */
     val endedAt: Long? = null,
+    /** Position du leurre dans les suggestions au moment du choix (1 = première), 0 = pas suggéré, null = inconnu (avant cette version). */
+    val suggestedRank: Int? = null,
 )

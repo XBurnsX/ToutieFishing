@@ -21,7 +21,16 @@ data class StatLure(val title: String, val sub: String, val photoPath: String?, 
     val perHour: Double? get() = if (millis >= MIN_MS) catches * 3_600_000.0 / millis else null
 }
 
-data class StatGroup(val name: String, val outings: Int, val catches: Int, val millis: Long) {
+data class StatGroup(
+    val name: String,
+    val outings: Int,
+    val catches: Int,
+    val millis: Long,
+    /** Sorties terminées sans aucune prise, et sorties terminées en tout (celles en cours ne comptent pas). */
+    val emptyOutings: Int = 0,
+    val doneOutings: Int = 0,
+) {
+    val failRate: Double? get() = if (doneOutings >= 2) emptyOutings.toDouble() / doneOutings else null
     val perHour: Double? get() = if (millis >= MIN_MS) catches * 3_600_000.0 / millis else null
 }
 
@@ -71,11 +80,51 @@ data class StatsData(
     val winds: List<StatGroup>,
     val pressures: List<StatGroup>,
     val rods: List<StatGroup>,
+    val combos: List<StatGroup>,
+    val firstCatch: FirstCatchStats,
+    val fails: FailStats,
+    val lossStats: LossStats,
+    val suggestion: SuggestionStats,
+    val calibration: ScoreCalibration,
     val speciesAvailable: List<String>,
     val release: ReleaseRow,
     val harvest: HarvestStats,
     val releaseBySpecies: List<ReleaseRow>,
+    val seasons: List<SeasonRow>,
 )
+
+/** Temps de pêche avant la première prise, pauses retirées. Les sorties sans prise sont comptées à part. */
+data class FirstCatchStats(val waits: List<Long>, val noCatch: Int, val skipped: Int) {
+    val avgMs: Long? get() = if (waits.isEmpty()) null else waits.sum() / waits.size
+    val medianMs: Long? get() = waits.sorted().let { if (it.isEmpty()) null else it[it.size / 2] }
+    val bestMs: Long? get() = waits.minOrNull()
+}
+
+/** Sorties sans prise: le total, et les conditions où ça arrive le plus (au moins 2 sorties terminées dans la condition). */
+data class FailStats(val empty: Int, val done: Int, val worst: List<Pair<String, StatGroup>>)
+
+/** Un leurre à envisager de racheter: peu ou plus de stock, déjà productif ou déjà perdu. */
+data class RebuyRow(val title: String, val stock: Int, val catches: Int, val lostEver: Int)
+
+/** Pertes de leurres de la période (celles enregistrées avec leur spot) et suggestions de rachat. */
+data class LossStats(val total: Int, val bySpot: List<Pair<String, Int>>, val byLure: List<Pair<String, Int>>, val rebuy: List<RebuyRow>)
+
+/** Rendement quand tu utilises un leurre suggéré par l'app, comparé aux autres cas. Les usages d'avant cette version sont ignorés. */
+data class SuggestionStats(val followed: StatGroup, val other: StatGroup, val unknownUses: Int)
+
+/** Le score annoncé au départ face au rendement réel: une ligne par tranche de score (Mauvais, Faible, Correct, Bon). */
+data class ScoreCalibration(val bands: List<StatGroup>, val withoutScore: Int) {
+    /** Vrai si le rendement monte avec le score, sur les tranches qui ont assez de temps de pêche. */
+    val rising: Boolean? get() {
+        val r = bands.mapNotNull { it.perHour }
+        return if (r.size < 2) null else r.zipWithNext().all { (a, b) -> b >= a }
+    }
+}
+
+/** Une saison complète (1er avril au 31 mars): sert à comparer les années entre elles, peu importe la période choisie. */
+data class SeasonRow(val year: Int, val outings: Int, val catches: Int, val kept: Int, val keptLb: Double, val millis: Long) {
+    val perHour: Double? get() = if (millis >= MIN_MS) catches * 3_600_000.0 / millis else null
+}
 
 /** En dessous de ce temps d'usage, un taux de prises par heure n'est pas fiable: on ne l'affiche pas. */
 const val MIN_MS = 15 * 60_000L
@@ -88,9 +137,9 @@ fun fishingMs(s: SessionEntity, now: Long): Long = (sessionEnd(s, now) - s.start
 
 fun seasonStart(now: Long): Long {
     val c = Calendar.getInstance().apply { timeInMillis = now }
-    val year = if (c.get(Calendar.MONTH) < Calendar.MAY) c.get(Calendar.YEAR) - 1 else c.get(Calendar.YEAR)
+    val year = if (c.get(Calendar.MONTH) < Calendar.APRIL) c.get(Calendar.YEAR) - 1 else c.get(Calendar.YEAR)
     c.clear()
-    c.set(year, Calendar.MAY, 1)
+    c.set(year, Calendar.APRIL, 1)
     return c.timeInMillis
 }
 
@@ -104,6 +153,7 @@ fun computeStats(
     now: Long,
     pauses: List<SessionPauseEntity> = emptyList(),
     spots: List<SpotEntity> = emptyList(),
+    losses: List<com.toutie.fishing.core.local.db.LureLossEntity> = emptyList(),
 ): StatsData {
     val from =
         when (period) {
@@ -164,6 +214,26 @@ fun computeStats(
     }
     val hourRates = (0 until 12).filter { hourMs[it] > 0 }.map { HourRate(it * 2, hourCatches[it], hourMs[it]) }
 
+    // Temps avant la première prise (sans les pauses). Les sorties d'avant l'enregistrement des pauses sont ignorées.
+    val waits = mutableListOf<Long>()
+    var noCatch = 0
+    var waitSkipped = 0
+    for (s in ss) {
+        if (s.endedAt == null && s.pausedAt == null) continue // sortie en cours: pas de verdict
+        val first = cs.filter { it.sessionId == s.id }.minOfOrNull { it.at }
+        if (first == null) { noCatch++; continue }
+        val ps = (pausesBySession[s.id] ?: emptyList()).filter { it.endedAt != null }.sortedBy { it.startedAt }
+        if (s.pausedTotalMs > ps.sumOf { (it.endedAt!! - it.startedAt) } + 5_000) { waitSkipped++; continue }
+        var paused = 0L
+        for (p in ps) {
+            val a = maxOf(p.startedAt, s.startedAt)
+            val b = minOf(p.endedAt!!, first)
+            if (b > a) paused += b - a
+        }
+        waits.add((first - s.startedAt - paused).coerceAtLeast(0))
+    }
+    val firstCatch = FirstCatchStats(waits, noCatch, waitSkipped)
+
     val records =
         cs.groupBy { it.species }.map { (sp, l) -> StatRecord(sp, l.size, l.mapNotNull { it.lengthCm }.maxOrNull(), l.mapNotNull { it.weightLb }.maxOrNull()) }
             .sortedByDescending { it.count }
@@ -179,6 +249,28 @@ fun computeStats(
             msByLure[u.lureId] = (msByLure[u.lureId] ?: 0L) + (end - u.startedAt - u.pausedMs).coerceAtLeast(0)
         }
     }
+    // Combinaison canne + leurre: temps d'usage de ce leurre sur cette canne, et prises faites avec les deux.
+    val msByCombo = mutableMapOf<Pair<Long?, Long>, Long>()
+    val sessionsByCombo = mutableMapOf<Pair<Long?, Long>, MutableSet<Long>>()
+    uses.filter { it.sessionId in byId }.groupBy { it.sessionId }.forEach { (sid, list) ->
+        val s = byId.getValue(sid)
+        val sorted = list.sortedBy { it.startedAt }
+        sorted.forEachIndexed { i, u ->
+            val end = u.endedAt ?: sorted.getOrNull(i + 1)?.startedAt ?: sessionEnd(s, now)
+            val k = s.rodId to u.lureId
+            msByCombo[k] = (msByCombo[k] ?: 0L) + (end - u.startedAt - u.pausedMs).coerceAtLeast(0)
+            sessionsByCombo.getOrPut(k) { mutableSetOf() }.add(sid)
+        }
+    }
+    val comboCatches = cs.filter { it.lureId != null }.groupingBy { byId[it.sessionId]?.rodId to it.lureId!! }.eachCount()
+    val combos =
+        (msByCombo.keys + comboCatches.keys).mapNotNull { k ->
+            val lure = lureById[k.second] ?: return@mapNotNull null
+            val rod = k.first?.let { lureById[it]?.name } ?: "Sans canne"
+            StatGroup("$rod + ${lureTitle(lure)}", sessionsByCombo[k]?.size ?: 0, comboCatches[k] ?: 0, msByCombo[k] ?: 0L)
+        }
+            .sortedWith(compareByDescending<StatGroup> { it.perHour != null }.thenByDescending { it.perHour ?: 0.0 }.thenByDescending { it.catches })
+
     val lureCatches = cs.mapNotNull { it.lureId }.groupingBy { it }.eachCount()
     val lures =
         (msByLure.keys + lureCatches.keys).mapNotNull { id ->
@@ -187,11 +279,14 @@ fun computeStats(
         }
             .sortedWith(compareByDescending<StatLure> { it.perHour != null }.thenByDescending { it.perHour ?: 0.0 }.thenByDescending { it.catches })
 
+    fun isDone(s: SessionEntity) = s.endedAt != null || s.pausedAt != null
+    fun isEmpty(s: SessionEntity) = isDone(s) && cs.none { it.sessionId == s.id }
+
     // Regroupe par identifiant (pas par nom): deux spots du même nom restent séparés, un spot renommé garde son historique.
     fun group(key: (SessionEntity) -> Any?, label: (List<SessionEntity>) -> String): List<StatGroup> =
         ss.filter { key(it) != null }.groupBy { key(it)!! }.map { (_, l) ->
             val lid = l.map { it.id }.toSet()
-            StatGroup(label(l), l.size, cs.count { it.sessionId in lid }, l.sumOf { fishingMs(it, now) })
+            StatGroup(label(l), l.size, cs.count { it.sessionId in lid }, l.sumOf { fishingMs(it, now) }, l.count { isEmpty(it) }, l.count { isDone(it) })
         }.filter { it.name.isNotBlank() }
             .sortedWith(compareByDescending<StatGroup> { it.perHour != null }.thenByDescending { it.perHour ?: 0.0 }.thenByDescending { it.catches })
 
@@ -202,7 +297,7 @@ fun computeStats(
             .toSortedMap()
             .map { (i, l) ->
                 val lid = l.map { it.id }.toSet()
-                StatGroup(labels[i], l.size, cs.count { it.sessionId in lid }, l.sumOf { fishingMs(it, now) })
+                StatGroup(labels[i], l.size, cs.count { it.sessionId in lid }, l.sumOf { fishingMs(it, now) }, l.count { isEmpty(it) }, l.count { isDone(it) })
             }
 
     val spotsById = spots.associateBy { it.id }
@@ -211,6 +306,23 @@ fun computeStats(
         l.first().spotId?.let { spotsById[it]?.name } ?: l.maxByOrNull { it.startedAt }!!.spotName
     }
     val rodLabel = { l: List<SessionEntity> -> l.first().rodId?.let { lureById[it]?.name }.orEmpty() }
+
+    // Toutes les saisons (pas seulement la période choisie), avec le même filtre d'espèce.
+    val seasonCal = Calendar.getInstance()
+    fun seasonYear(t: Long): Int {
+        seasonCal.timeInMillis = t
+        return if (seasonCal.get(Calendar.MONTH) < Calendar.APRIL) seasonCal.get(Calendar.YEAR) - 1 else seasonCal.get(Calendar.YEAR)
+    }
+    val allSessionsF =
+        if (species == null) sessions
+        else sessions.filter { s -> species in s.species.split(",") || catches.any { it.sessionId == s.id && it.species == species } }
+    val seasons =
+        allSessionsF.groupBy { seasonYear(it.startedAt) }.map { (yr, l) ->
+            val lid = l.map { it.id }.toSet()
+            val cl = catches.filter { it.sessionId in lid && (species == null || it.species == species) }
+            val kl = cl.filter { it.released == false }
+            SeasonRow(yr, l.size, cl.size, kl.size, kl.mapNotNull { it.weightLb }.sum(), l.sumOf { fishingMs(it, now) })
+        }.sortedByDescending { it.year }
 
     val keptCatches = cs.filter { it.released == false }
     fun harvestRow(name: String, l: List<SessionCatchEntity>) =
@@ -232,6 +344,10 @@ fun computeStats(
     fun release(name: String, l: List<SessionCatchEntity>) =
         ReleaseRow(name, l.count { it.released == true }, l.count { it.released == false }, l.count { it.released == null })
 
+    val temps = buckets({ it.tempC }, listOf(5.0, 10.0, 15.0, 20.0), listOf("Moins de 5 °C", "5 à 10 °C", "10 à 15 °C", "15 à 20 °C", "20 °C et plus"))
+    val winds = buckets({ it.windKmh }, listOf(10.0, 20.0), listOf("Vent sous 10 km/h", "Vent 10 à 20 km/h", "Vent 20 km/h et plus"))
+    val pressures = buckets({ it.pressureHpa }, listOf(1005.0, 1015.0), listOf("Pression sous 1005 hPa", "Pression 1005 à 1015 hPa", "Pression 1015 hPa et plus"))
+
     return StatsData(
         fish = cs.size,
         outings = ss.size,
@@ -248,13 +364,71 @@ fun computeStats(
         lures = lures,
         spots = group(spotKey, spotLabel),
         skies = group({ it.sky.takeIf { k -> k.isNotBlank() } }, { it.first().sky }),
-        temps = buckets({ it.tempC }, listOf(5.0, 10.0, 15.0, 20.0), listOf("Moins de 5 °C", "5 à 10 °C", "10 à 15 °C", "15 à 20 °C", "20 °C et plus")),
-        winds = buckets({ it.windKmh }, listOf(10.0, 20.0), listOf("Vent sous 10 km/h", "Vent 10 à 20 km/h", "Vent 20 km/h et plus")),
-        pressures = buckets({ it.pressureHpa }, listOf(1005.0, 1015.0), listOf("Pression sous 1005 hPa", "Pression 1005 à 1015 hPa", "Pression 1015 hPa et plus")),
+        temps = temps,
+        winds = winds,
+        pressures = pressures,
         rods = group({ it.rodId }, rodLabel),
+        combos = combos,
+        firstCatch = firstCatch,
+        calibration = run {
+            val order = listOf("Mauvais (moins de 30)", "Faible (30 à 49)", "Correct (50 à 69)", "Bon (70 et plus)")
+            fun band(score: Int) = when { score < 30 -> 0; score < 50 -> 1; score < 70 -> 2; else -> 3 }
+            val scored = ss.filter { it.startScore != null && isDone(it) }
+            val bands =
+                scored.groupBy { band(it.startScore!!) }.toSortedMap().map { (i, l) ->
+                    val lid = l.map { it.id }.toSet()
+                    StatGroup(order[i], l.size, cs.count { it.sessionId in lid }, l.sumOf { fishingMs(it, now) }, l.count { isEmpty(it) }, l.size)
+                }
+            ScoreCalibration(bands, ss.count { it.startScore == null && isDone(it) })
+        },
+        suggestion = run {
+            var fMs = 0L; var oMs = 0L; var fC = 0; var oC = 0; var fN = 0; var oN = 0; var unknown = 0
+            uses.filter { it.sessionId in byId }.groupBy { it.sessionId }.forEach { (sid, list) ->
+                val s = byId.getValue(sid)
+                val sorted = list.sortedBy { it.startedAt }
+                sorted.forEachIndexed { i, u ->
+                    val rank = u.suggestedRank
+                    if (rank == null) { unknown++; return@forEachIndexed }
+                    val end = u.endedAt ?: sorted.getOrNull(i + 1)?.startedAt ?: sessionEnd(s, now)
+                    val ms = (end - u.startedAt - u.pausedMs).coerceAtLeast(0)
+                    val n = cs.count { it.sessionId == sid && it.lureId == u.lureId && it.at >= u.startedAt && (it.at < end || i == sorted.lastIndex) }
+                    if (rank >= 1) { fMs += ms; fC += n; fN++ } else { oMs += ms; oC += n; oN++ }
+                }
+            }
+            SuggestionStats(StatGroup("Leurre suggéré", fN, fC, fMs), StatGroup("Autre leurre", oN, oC, oMs), unknown)
+        },
+        lossStats = run {
+            val inScope = losses.filter { it.sessionId in byId }
+            val spotNames = spots.associate { it.id to it.name }
+            val bySpot =
+                inScope.groupBy { l -> l.spotId ?: l.spotName.takeIf { n -> n.isNotBlank() && n != "Sans spot" } }
+                    .filterKeys { it != null }
+                    .map { (_, l) -> (l.first().spotId?.let { spotNames[it] } ?: l.first().spotName) to l.size }
+                    .sortedByDescending { it.second }
+            val byLure =
+                inScope.groupBy { it.lureId }.mapNotNull { (id, l) -> lureById[id]?.let { lureTitle(it) to l.size } }.sortedByDescending { it.second }
+            val rebuy =
+                equipment.filter { it.category == "LEURRES" && !it.archived && it.quantity <= 1 }
+                    .map { RebuyRow(lureTitle(it), it.quantity, cs.count { c -> c.lureId == it.id }, it.lostCount) }
+                    .filter { it.catches > 0 || it.lostEver > 0 }
+                    .sortedWith(compareBy<RebuyRow> { it.stock }.thenByDescending { it.catches }.thenByDescending { it.lostEver })
+            LossStats(inScope.size, bySpot, byLure, rebuy)
+        },
+        fails = run {
+            val spotsG = group(spotKey, spotLabel)
+            val skiesG = group({ it.sky.takeIf { k -> k.isNotBlank() } }, { it.first().sky })
+            val worst =
+                (spotsG.map { "Spot" to it } + skiesG.map { "Ciel" to it } + temps.map { "Température" to it } +
+                    winds.map { "Vent" to it } + pressures.map { "Pression" to it })
+                    .filter { (it.second.failRate ?: 0.0) > 0.0 }
+                    .sortedWith(compareByDescending<Pair<String, StatGroup>> { it.second.failRate }.thenByDescending { it.second.emptyOutings })
+                    .take(3)
+            FailStats(ss.count { isEmpty(it) }, ss.count { isDone(it) }, worst)
+        },
         speciesAvailable = available,
         release = release("Toutes", cs),
         harvest = harvest,
+        seasons = seasons,
         releaseBySpecies = cs.groupBy { it.species }.map { (sp, l) -> release(sp, l) }.sortedByDescending { it.released + it.kept + it.unknown },
     )
 }

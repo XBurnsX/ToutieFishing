@@ -84,6 +84,22 @@ object Migrations {
             }
         }
 
+    val MIGRATION_18_19: Migration =
+        object : Migration(18, 19) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE session_lure_uses ADD COLUMN suggestedRank INTEGER")
+            }
+        }
+
+    val MIGRATION_17_18: Migration =
+        object : Migration(17, 18) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS lure_losses (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, lureId INTEGER NOT NULL, sessionId INTEGER NOT NULL, at INTEGER NOT NULL, spotId INTEGER, spotName TEXT NOT NULL)"
+                )
+            }
+        }
+
     val MIGRATION_16_17: Migration =
         object : Migration(16, 17) {
             override fun migrate(db: SupportSQLiteDatabase) {
