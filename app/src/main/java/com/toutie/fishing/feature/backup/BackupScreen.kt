@@ -60,7 +60,7 @@ fun BackupScreen(viewModel: BackupViewModel = hiltViewModel()) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
         Text("Sauvegarde complète", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
         Text(
-            "Un seul fichier avec tout: sessions, prises, spots, équipement, photos et le coffre de Sol. Garde-le ailleurs que sur ce téléphone (Drive, ordinateur). Il ne contient aucune clé d'accès.",
+            "Un seul fichier avec tout: sessions, prises, spots, équipement, photos et le coffre de Toutie. Garde-le ailleurs que sur ce téléphone (Drive, ordinateur). Il ne contient aucune clé d'accès.",
             modifier = Modifier.padding(top = 8.dp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

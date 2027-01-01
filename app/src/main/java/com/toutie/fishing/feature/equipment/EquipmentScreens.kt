@@ -1,6 +1,7 @@
 package com.toutie.fishing.feature.equipment
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.ui.draw.alpha
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.FilledTonalIconButton
@@ -19,6 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
@@ -28,6 +31,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -67,7 +75,13 @@ private val CardShape = RoundedCornerShape(20.dp)
 private fun cardColors() =
     CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
 
-/** Écran 1: les 6 catégories. */
+private val TileBg = Color(0xFF171719)
+private val IcoBg = Color(0xFF391617)
+private val IcoFg = Color(0xFFFF564E)
+private val SoftGrey = Color(0xFFBDBDC2)
+private val RedBtn = Color(0xFFDC332F)
+
+/** Écran 1: Analyse de Sol + les 6 catégories. */
 @Composable
 fun EquipmentScreen(
     viewModel: EquipmentViewModel = hiltViewModel(),
@@ -81,43 +95,38 @@ fun EquipmentScreen(
         columns = GridCells.Fixed(2),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(2) }) {
-            SolCoffreCard(
-                profile = profile,
-                items = items,
-                outdated = profile != null && profile?.signature != viewModel.signature(items),
-                scanning = scanning,
-                error = scanError,
-                onScan = { viewModel.scan() },
-            )
+            Column {
+                SolCoffreCard(
+                    profile = profile,
+                    items = items,
+                    outdated = profile != null && profile?.signature != viewModel.signature(items),
+                    scanning = scanning,
+                    error = scanError,
+                    onScan = { viewModel.scan() },
+                )
+                Row(Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 21.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Mon coffre", fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text(if (items.size > 1) "${items.size} articles" else "${items.size} article", fontSize = 12.sp, color = SoftGrey)
+                }
+            }
         }
         items(EquipmentCategory.entries.toList()) { cat ->
             val count = items.count { it.category == cat.name }
-            Card(
-                onClick = { onCategoryClick(cat) },
-                shape = CardShape,
-                colors = cardColors(),
-                modifier = Modifier.fillMaxWidth(),
+            Box(
+                Modifier.fillMaxWidth().heightIn(min = 112.dp).clip(RoundedCornerShape(17.dp)).background(TileBg).clickable { onCategoryClick(cat) }.padding(14.dp),
             ) {
-                Column(Modifier.fillMaxWidth().padding(20.dp)) {
-                    Box(
-                        Modifier.size(48.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(cat.icon, null, tint = MaterialTheme.colorScheme.primary)
+                Icon(Icons.Filled.ChevronRight, null, tint = Color(0xFFA5A5AA), modifier = Modifier.align(Alignment.TopEnd))
+                Column {
+                    Box(Modifier.size(40.dp).clip(CircleShape).background(IcoBg), contentAlignment = Alignment.Center) {
+                        Icon(cat.icon, null, tint = IcoFg, modifier = Modifier.size(21.dp))
                     }
-                    Spacer(Modifier.height(16.dp))
-                    Text(cat.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(
-                        text = if (count == 0) "Aucun" else if (count == 1) "1 article" else "$count articles",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(cat.label, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(if (count == 0) "Aucun" else if (count == 1) "1 article" else "$count articles", fontSize = 12.sp, color = SoftGrey)
                 }
             }
         }
@@ -133,93 +142,77 @@ private fun SolCoffreCard(
     error: String?,
     onScan: () -> Unit,
 ) {
-    Card(shape = CardShape, colors = cardColors(), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().padding(20.dp)) {
-            Text("Sol connaît ton coffre", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(6.dp))
-            if (profile == null) {
-                Text(
-                    "Sol n'a pas encore regardé ton coffre. Il passe en revue tous tes leurres, ta canne et ton moulinet, et il s'en souvient pour tes suggestions.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
-                val date =
-                    java.text.SimpleDateFormat("d MMM, HH:mm", java.util.Locale.FRENCH).format(java.util.Date(profile.generatedAt))
-                Text(
-                    "${profile.itemCount} article(s) analysé(s) le $date",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (outdated) {
-                    Text(
-                        "Ton coffre a changé depuis. Mets à jour pour que Sol le reconnaisse.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
-                if (profile.summary.isNotBlank()) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(profile.summary, style = MaterialTheme.typography.bodyMedium)
-                }
-                fun nameOf(id: Long?) =
-                    items.firstOrNull { it.id == id }?.let { listOf(it.brand, it.name).filter { s -> s.isNotBlank() }.joinToString(" ") }
-                profile.setups.forEach { st ->
-                    val rod = nameOf(st.rodId)
-                    val reel = nameOf(st.reelId)
-                    if (rod != null || st.note.isNotBlank()) {
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            listOfNotNull(rod, reel).joinToString(" + ").ifBlank { "Ensemble" },
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        if (st.note.isNotBlank()) Text(st.note, style = MaterialTheme.typography.bodySmall)
-                        if (st.tooHeavy.isNotEmpty()) {
-                            Text(
-                                "Hors limites de cette canne: " + st.tooHeavy.mapNotNull { nameOf(it) }.joinToString(", "),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-                if (profile.gaps.isNotEmpty()) {
-                    Spacer(Modifier.height(8.dp))
-                    Text("Ce qui manque", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                    profile.gaps.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
-                }
+    var open by rememberSaveable { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp))
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF281313), TileBg, TileBg), start = androidx.compose.ui.geometry.Offset(0f, 0f), end = androidx.compose.ui.geometry.Offset(1000f, 500f)))
+            .padding(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).clip(CircleShape).background(IcoBg), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.AutoAwesome, null, tint = IcoFg, modifier = Modifier.size(21.dp))
             }
-            error?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+            Spacer(Modifier.width(11.dp))
+            Column {
+                Text("Analyse de Toutie", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                val date = profile?.let { java.text.SimpleDateFormat("d MMM 'à' HH 'h' mm", java.util.Locale.FRENCH).format(java.util.Date(it.generatedAt)) }
+                Text(
+                    if (profile == null) "Pas encore analysé" else "$date · ${profile.itemCount} article${if (profile.itemCount > 1) "s" else ""} analysé${if (profile.itemCount > 1) "s" else ""}",
+                    fontSize = 12.sp, color = SoftGrey,
+                )
             }
-            Spacer(Modifier.height(12.dp))
-            androidx.compose.material3.Button(
-                onClick = onScan,
-                enabled = !scanning && items.isNotEmpty(),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth().height(48.dp),
+        }
+        Text(
+            when {
+                profile == null -> "Toutie passe en revue tes leurres, ta canne et ton moulinet, et s'en souvient pour tes suggestions."
+                outdated -> "Ton coffre a changé depuis la dernière analyse."
+                else -> "Toutie connaît ton coffre à jour."
+            },
+            fontSize = 13.sp, color = Color(0xFFE1DCDC), modifier = Modifier.padding(vertical = 12.dp),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+            if (profile != null) {
+                Box(
+                    Modifier.weight(1f).heightIn(min = 43.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF303033)).clickable { open = !open },
+                    contentAlignment = Alignment.Center,
+                ) { Text(if (open) "Replier" else "Voir l'analyse", fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+            }
+            Box(
+                Modifier.weight(1f).heightIn(min = 43.dp).clip(RoundedCornerShape(12.dp))
+                    .background(if (!scanning && items.isNotEmpty()) RedBtn else RedBtn.copy(alpha = 0.4f))
+                    .clickable(enabled = !scanning && items.isNotEmpty()) { onScan() },
+                contentAlignment = Alignment.Center,
             ) {
                 if (scanning) {
-                    androidx.compose.material3.CircularProgressIndicator(
-                        Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                    )
-                    Spacer(Modifier.size(8.dp))
-                    Text("Sol regarde ton coffre…")
+                    androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
                 } else {
-                    Text(if (profile == null) "Faire analyser mon coffre" else "Mettre à jour")
+                    Text(if (profile == null) "Analyser mon coffre" else "Mettre à jour", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
                 }
             }
-            if (items.isEmpty()) {
-                Text(
-                    "Ajoute au moins un article d'abord.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
+        }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)) }
+        if (items.isEmpty()) Text("Ajoute au moins un article d'abord.", fontSize = 12.sp, color = SoftGrey, modifier = Modifier.padding(top = 6.dp))
+        if (open && profile != null) {
+            HorizontalDivider(Modifier.padding(top = 14.dp, bottom = 12.dp), color = Color(0x21FFFFFF))
+            fun nameOf(id: Long?) =
+                items.firstOrNull { it.id == id }?.let { listOf(it.brand, it.name).filter { s -> s.isNotBlank() }.joinToString(" ") }
+            Text(if (outdated) "Analyse précédente" else "Analyse", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            if (profile.summary.isNotBlank()) Text(profile.summary, fontSize = 13.sp, color = Color(0xFFE1DCDC), modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+            val setups = profile.setups.filter { nameOf(it.rodId) != null || it.note.isNotBlank() }
+            if (setups.isNotEmpty()) {
+                Text("Canne et moulinet", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                setups.forEach { st ->
+                    val title = listOfNotNull(nameOf(st.rodId), nameOf(st.reelId)).joinToString(" · ").ifBlank { "Ensemble" }
+                    Text(listOf(title, st.note).filter { it.isNotBlank() }.joinToString(". "), fontSize = 13.sp, color = Color(0xFFE1DCDC), modifier = Modifier.padding(top = 4.dp))
+                    if (st.tooHeavy.isNotEmpty()) {
+                        Text("Hors limites de cette canne: " + st.tooHeavy.mapNotNull { nameOf(it) }.joinToString(", "), fontSize = 12.sp, color = SoftGrey, modifier = Modifier.padding(top = 2.dp))
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+            if (profile.gaps.isNotEmpty()) {
+                Text("Ce qui manque", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(profile.gaps.joinToString(" "), fontSize = 13.sp, color = Color(0xFFE1DCDC), modifier = Modifier.padding(top = 4.dp))
             }
         }
     }
@@ -235,11 +228,15 @@ fun EquipmentCategoryScreen(
 ) {
     val all by viewModel.items.collectAsState()
     val items = all.filter { it.category == category.name }
-    val custom = items.map { it.subcategory }.filter { it.isNotBlank() && it !in category.subcategories }.distinct()
-    val chips = category.subcategories + custom
+    val isLures = category == EquipmentCategory.LEURRES
+    fun keyOf(e: EquipmentEntity): String = gearGroupKey(category, e)
+    // Seulement les groupes que tu as vraiment, triés dans l'ordre logique de la catégorie.
+    val chips = items.map { keyOf(it) }.distinct().sortedBy { gearGroupOrder(category, it) }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    var collapsedKey by rememberSaveable { mutableStateOf("") }
+    val collapsed = collapsedKey.split("|").filter { it.isNotBlank() }.toSet()
     val shown =
-        (if (selected == null) items else items.filter { it.subcategory == selected })
+        (if (selected == null) items else items.filter { keyOf(it) == selected })
             .sortedBy { category == EquipmentCategory.LEURRES && it.quantity <= 0 } // épuisés à la fin
 
     Box(Modifier.fillMaxSize()) {
@@ -249,18 +246,10 @@ fun EquipmentCategoryScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 item {
-                    FilterChip(
-                        selected = selected == null,
-                        onClick = { selected = null },
-                        label = { Text("Tous (${items.size})") },
-                    )
+                    GearChip("Tous", selected == null) { selected = null }
                 }
                 items(chips) { sub ->
-                    FilterChip(
-                        selected = selected == sub,
-                        onClick = { selected = if (selected == sub) null else sub },
-                        label = { Text(sub) },
-                    )
+                    GearChip(if (isLures) lureLabels(sub).second else sub, selected == sub) { selected = if (selected == sub) null else sub }
                 }
             }
             if (shown.isEmpty()) {
@@ -283,78 +272,125 @@ fun EquipmentCategoryScreen(
                     )
                 }
             } else {
+                val groups = shown.groupBy { keyOf(it) }.toList().sortedBy { gearGroupOrder(category, it.first) }
+                val allKeys = groups.map { it.first }
+                val allFolded = allKeys.isNotEmpty() && allKeys.all { it in collapsed }
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "${items.size} modèle${if (items.size > 1) "s" else ""}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { collapsedKey = if (allFolded) "" else allKeys.joinToString("|") }) {
+                        Text(if (allFolded) "Tout déplier" else "Tout replier", fontWeight = FontWeight.SemiBold)
+                    }
+                }
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(11.dp),
+                    verticalArrangement = Arrangement.spacedBy(11.dp),
                 ) {
-                    items(shown, key = { it.id }) { item -> ItemCard(item, category) { onItemClick(item.id) } }
+                    groups.forEach { (sub, list) ->
+                        val folded = sub in collapsed
+                        item(key = "h_$sub", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                            Column {
+                                HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 6.dp), color = Color(0xFF252525))
+                                Row(
+                                    Modifier.fillMaxWidth()
+                                        .clickable {
+                                            collapsedKey = (if (folded) collapsed - sub else collapsed + sub).joinToString("|")
+                                        }
+                                        .padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        (if (isLures) lureLabels(sub).first else sub).ifBlank { "Autres" },
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        "${list.size}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        modifier =
+                                            Modifier.padding(start = 8.dp)
+                                                .background(Color(0xFF272727), RoundedCornerShape(7.dp))
+                                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                                    )
+                                    Spacer(Modifier.weight(1f))
+                                    Icon(
+                                        if (folded) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
+                                        contentDescription = if (folded) "Déplier" else "Replier",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                        if (!folded) items(list, key = { it.id }) { item -> ItemCard(item, category) { onItemClick(item.id) } }
+                    }
                 }
             }
         }
-        FloatingActionButton(
+        androidx.compose.material3.Button(
             onClick = onAddClick,
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFFDF3531), contentColor = Color.White),
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).heightIn(min = 50.dp),
         ) {
-            Icon(Icons.Filled.Add, contentDescription = "Ajouter")
+            Icon(Icons.Filled.Add, null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Ajouter", fontWeight = FontWeight.Bold)
         }
     }
 }
 
 @Composable
+private fun GearChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Text(
+        label, fontSize = 12.sp, color = if (selected) Color(0xFFFFD5D2) else Color.White,
+        modifier = Modifier.clip(RoundedCornerShape(9.dp))
+            .background(if (selected) Color(0xFF451817) else Color.Transparent)
+            .border(1.dp, if (selected) Color(0xFF7C2926) else Color(0xFF575757), RoundedCornerShape(9.dp))
+            .clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 7.dp),
+    )
+}
+
+@Composable
 private fun ItemCard(item: EquipmentEntity, category: EquipmentCategory, onClick: () -> Unit) {
-    val soldOut = category == EquipmentCategory.LEURRES && item.quantity <= 0
-    Card(onClick = onClick, shape = CardShape, colors = cardColors(), modifier = Modifier.fillMaxWidth().alpha(if (soldOut) 0.62f else 1f)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1f).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+    val lure = category == EquipmentCategory.LEURRES
+    val soldOut = lure && item.quantity <= 0
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(Color(0xFF161616)).clickable(onClick = onClick)) {
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(1.27f).background(if (lure) Color.White else Color(0xFF242426)),
+            contentAlignment = Alignment.Center,
+        ) {
             if (item.photoPath != null) {
                 AsyncImage(
-                    model = File(item.photoPath),
-                    contentDescription = item.name,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
+                    model = File(item.photoPath), contentDescription = item.name, contentScale = if (lure) ContentScale.Fit else ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().padding(if (lure) 8.dp else 0.dp).alpha(if (soldOut) 0.6f else 1f),
                 )
             } else {
-                Icon(
-                    category.icon,
-                    null,
-                    Modifier.align(Alignment.Center).size(40.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Icon(category.icon, null, Modifier.size(40.dp), tint = Color(0xFF8A8A8F))
             }
-            if (category == EquipmentCategory.LEURRES) {
+            if (lure) {
                 Text(
-                    if (soldOut) "Épuisé" else "×${item.quantity}",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    modifier =
-                        Modifier.align(Alignment.TopStart)
-                            .padding(8.dp)
-                            .background(if (soldOut) Color(0xFFD32F2F) else Color(0xCC000000), RoundedCornerShape(8.dp))
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    if (soldOut) "Épuisé" else "×${item.quantity}", fontSize = 11.sp, color = Color.White,
+                    modifier = Modifier.align(Alignment.TopStart).padding(8.dp)
+                        .background(if (soldOut) Color(0xFF962521) else Color(0xFF292929), RoundedCornerShape(7.dp))
+                        .padding(horizontal = 7.dp, vertical = 4.dp),
                 )
             }
             if (item.favorite) {
-                Icon(
-                    Icons.Filled.Favorite,
-                    null,
-                    Modifier.align(Alignment.TopEnd).padding(8.dp).size(20.dp),
-                    tint = MaterialTheme.colorScheme.primary,
-                )
+                Icon(Icons.Filled.Favorite, null, Modifier.align(Alignment.TopEnd).padding(8.dp).size(18.dp), tint = Color(0xFFFF564E))
             }
         }
-        Column(Modifier.padding(12.dp)) {
-            Text(
-                item.name.ifBlank { item.brand },
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        Column(Modifier.padding(start = 10.dp, end = 10.dp, top = 9.dp, bottom = 11.dp)) {
+            Text(item.name.ifBlank { item.brand }, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val sub =
                 listOfNotNull(
                         item.brand.takeIf { it.isNotBlank() && item.name.isNotBlank() },
@@ -363,19 +399,53 @@ private fun ItemCard(item: EquipmentEntity, category: EquipmentCategory, onClick
                     )
                     .joinToString(" · ")
             if (sub.isNotBlank()) {
-                Text(
-                    sub,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Text(sub, fontSize = 12.sp, color = Color(0xFFBDBDBD), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
             }
         }
     }
 }
 
-private fun trimNumber(d: Double): String = if (d % 1.0 == 0.0) d.toInt().toString() else d.toString()
+private fun trimNumber(d: Double): String = if (d % 1.0 == 0.0) d.toInt().toString() else d.toString().replace('.', ',')
+
+/** Titre de section et libellé court du filtre pour chaque type de leurre. */
+internal fun lureLabels(sub: String): Pair<String, String> =
+    when (sub) {
+        "Cuillère tournante" -> "Cuillères tournantes" to "Tournantes"
+        "Cuillère ondulante" -> "Cuillères ondulantes" to "Ondulantes"
+        "Poisson nageur" -> "Poissons nageurs" to "Nageurs"
+        "Crankbait" -> "Crankbaits" to "Crankbaits"
+        "Jerkbait" -> "Jerkbaits" to "Jerkbaits"
+        "Spinnerbait" -> "Spinnerbaits" to "Spinnerbaits"
+        "Jig" -> "Jigs" to "Jigs"
+        "Surface" -> "Leurres de surface" to "Surface"
+        "Souple" -> "Leurres souples" to "Souples"
+        else -> sub to sub
+    }
+
+/** Ondulantes puis tournantes, ensuite l'ordre de la liste; les types ajoutés à la main à la fin. */
+/** Clé de regroupement: type de leurre; puissance pour les cannes; sinon la sous-catégorie. */
+private fun gearGroupKey(category: EquipmentCategory, e: EquipmentEntity): String =
+    when (category) {
+        EquipmentCategory.CANNES ->
+            runCatching { org.json.JSONObject(e.specs).optString("puissance") }.getOrNull().orEmpty().ifBlank { "Puissance non indiquée" }
+        else -> e.subcategory.ifBlank { "Autres" }
+    }
+
+private val RodPowers = listOf("Ultra léger", "Léger", "Moyen-léger", "Moyen", "Moyen-lourd", "Lourd")
+
+private fun gearGroupOrder(category: EquipmentCategory, key: String): Int =
+    when (category) {
+        EquipmentCategory.LEURRES -> lureOrder(key)
+        EquipmentCategory.CANNES -> RodPowers.indexOf(key).let { if (it < 0) 99 else it }
+        else -> category.subcategories.indexOf(key).let { if (it < 0) 99 else it }
+    }
+
+private fun lureOrder(sub: String): Int =
+    when (sub) {
+        "Cuillère ondulante" -> 0
+        "Cuillère tournante" -> 1
+        else -> 2 + EquipmentCategory.LEURRES.subcategories.indexOf(sub).let { if (it < 0) 99 else it }
+    }
 
 /** Barre de score colorée (vert / ambre / rouge), comme la maquette. */
 @Composable
@@ -403,12 +473,14 @@ fun ScoreBar(label: String, value: Int, labelWidth: Int = 110) {
 
 @Composable
 fun AnalysisSections(conditionsJson: String, speciesJson: String) {
-    val cond = parseScores(conditionsJson, CONDITION_KEYS)
+    val condObj = runCatching { org.json.JSONObject(conditionsJson) }.getOrNull()
+    // La clé « courant » (ancienne) n'est affichée que si la fiche n'a pas les trois niveaux de courant.
+    val cond = parseScores(conditionsJson, CONDITION_KEYS.filter { (k, _) -> k != "courant" || condObj?.has("courant_moyen") != true })
     val spec = parseScores(speciesJson, SPECIES.map { it to it })
     if (cond.isNotEmpty() && cond.any { it.second > 0 }) {
         Text("Conditions favorables", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
-        cond.forEach { (l, v) -> ScoreBar(l, v, 90) }
+        cond.forEach { (l, v) -> ScoreBar(l, v, 150) }
         Spacer(Modifier.height(16.dp))
     }
     if (spec.isNotEmpty() && spec.any { it.second > 0 }) {
@@ -429,13 +501,60 @@ fun AnalysisSections(conditionsJson: String, speciesJson: String) {
 fun AdviceSection(adviceJson: String) {
     if (adviceJson.isBlank()) return
     val o = try { org.json.JSONObject(adviceJson) } catch (e: Exception) { return }
-    val rows = ADVICE_KEYS.map { (k, label) -> label to o.optString(k).trim() }.filter { it.second.isNotBlank() }
+    fun txt(k: String): String {
+        val v = o.opt(k)
+        return when (v) {
+            is org.json.JSONArray -> (0 until v.length()).joinToString(", ") { v.optString(it) }
+            null -> ""
+            else -> v.toString()
+        }.trim().let { if (it.equals("null", true)) "" else it }
+    }
+    // « technique » (ancienne clé) = technique principale: on n'affiche pas les deux.
+    val rows =
+        (ADVICE_KEYS + FICHE_DISPLAY_KEYS)
+            .filter { (k, _) -> !(k == "technique" && o.has("technique_principale")) }
+            .map { (k, label) -> label to txt(k) }
+            .filter { it.second.isNotBlank() && !it.second.equals("Inconnu", true) }
     if (rows.isEmpty()) return
     Text("Utilisation recommandée", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
     Spacer(Modifier.height(6.dp))
     rows.forEach { (label, value) -> InfoRow(label, value) }
+    o.optJSONObject("montage")?.let { m ->
+        val parts =
+            listOf(
+                "Hameçon" to listOf(m.optString("hamecon_type"), m.optString("hamecon_taille")).filter { it.isNotBlank() }.joinToString(" "),
+                "Lestage" to m.optString("lestage"),
+                "Animations" to (m.optJSONArray("animations")?.let { a -> (0 until a.length()).joinToString(", ") { a.optString(it) } } ?: ""),
+            ).filter { it.second.isNotBlank() }
+        if (parts.isNotEmpty()) {
+            InfoRow("Montage", if (m.optBoolean("montage_supplementaire", false)) "Montage supplémentaire requis" else "Aucun montage supplémentaire")
+            parts.forEach { (l, v) -> InfoRow(l, v) }
+        }
+    }
+    val sink = o.optJSONObject("descente_pi_par_s")
+    if (sink != null && sink.optDouble("max", 0.0) > 0) {
+        val lo = sink.optDouble("min", 0.0)
+        val hi = sink.optDouble("max", 0.0)
+        fun f(x: Double) = String.format(java.util.Locale.CANADA_FRENCH, "%.1f", x).removeSuffix(",0")
+        Spacer(Modifier.height(10.dp))
+        Text("Tableau de descente (eau calme)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        listOf(0, 1, 2, 3, 4, 6, 8).forEach { sec ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                Text(if (sec == 0) "Ramener tout de suite" else "Attendre $sec s", modifier = Modifier.weight(1f))
+                Text(if (sec == 0) "Surface" else "${f(lo * sec)} à ${f(hi * sec)} pi", fontWeight = FontWeight.Bold)
+            }
+        }
+        Text(
+            (if (sink.optBoolean("approximative", true)) "Estimation approximative de l'IA" else "Vitesse documentée") +
+                " (${f(lo)} à ${f(hi)} pi/s), pas une vitesse mesurée. Le courant et le fil changent le résultat.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+    }
     val rate = o.optInt("descente_cm_s", 0)
-    if (rate > 0) {
+    if (rate > 0 && sink == null) {
         Spacer(Modifier.height(10.dp))
         Text("Tableau de descente (eau calme)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))

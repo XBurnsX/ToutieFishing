@@ -90,7 +90,18 @@ fun SpotEditor(
     var species by rememberSaveable { mutableStateOf(spot?.species?.split(",")?.filter { it.isNotBlank() } ?: emptyList()) }
     var current by rememberSaveable { mutableStateOf(spot?.current?.takeIf { it.isNotBlank() }) }
     var clarity by rememberSaveable { mutableStateOf(spot?.clarity?.takeIf { it.isNotBlank() }) }
-    var width by rememberSaveable { mutableStateOf(spot?.width ?: "") }
+    // Le champ est en pieds. Ancienne fiche: un nombre seul = mètres, converti; « N pi » = N; tout autre texte reste tel quel.
+    var width by rememberSaveable {
+        mutableStateOf(
+            spot?.width?.trim().orEmpty().let { w ->
+                when {
+                    w.matches(Regex("""\d+(?:[.,]\d+)?""")) -> Math.round(w.replace(',', '.').toDouble() * 3.28084).toString()
+                    w.matches(Regex("""\d+(?:[.,]\d+)?\s*pi""")) -> w.removeSuffix("pi").trim()
+                    else -> w
+                }
+            }
+        )
+    }
     var structure by rememberSaveable { mutableStateOf(spot?.structure ?: "") }
     var analysis by rememberSaveable { mutableStateOf(spot?.analysis ?: "") }
     var photos by rememberSaveable {
@@ -253,13 +264,13 @@ fun SpotEditor(
                                     if (a.current.isNotEmpty()) current = a.current
                                     if (a.species.isNotEmpty()) species = a.species
                                     if (a.structure.isNotEmpty()) structure = a.structure
-                                    analysis = a.json
+                                    analysis = stampZonePhotos(a.json, photos)
                                     val filled =
                                         a.waterType.isNotEmpty() || a.clarity.isNotEmpty() || a.current.isNotEmpty() ||
                                             a.species.isNotEmpty() || a.structure.isNotEmpty()
                                     message =
-                                        if (filled) "Sol a rempli ce qu'il a pu voir. Corrige ce qui est faux."
-                                        else "Sol n'a rien pu déduire de ces photos. Essaie une photo plus claire de l'eau et des berges."
+                                        if (filled) "Toutie a rempli ce qu'il a pu voir. Corrige ce qui est faux."
+                                        else "Toutie n'a rien pu déduire de ces photos. Essaie une photo plus claire de l'eau et des berges."
                                 },
                                 onFailure = { e -> message = e.message ?: "Erreur" },
                             )
@@ -323,7 +334,7 @@ fun SpotEditor(
                 OutlinedTextField(
                     value = width,
                     onValueChange = { width = it },
-                    label = { Text("Largeur approximative (m)") },
+                    label = { Text("Largeur approximative (pi)") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     shape = RoundedCornerShape(12.dp),
@@ -359,7 +370,7 @@ fun SpotEditor(
                             clarity = clarity ?: "",
                             photoUris = photos,
                             analysis = analysis,
-                            width = width,
+                            width = width.trim().let { w -> if (w.matches(Regex("""\d+(?:[.,]\d+)?"""))) "$w pi" else w },
                             structure = structure,
                             lat = at?.latitude ?: spot?.lat ?: 0.0,
                             lng = at?.longitude ?: spot?.lng ?: 0.0,

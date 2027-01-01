@@ -56,11 +56,11 @@ import kotlin.math.roundToInt
 enum class TimeRange(val label: String) {
     THIS_WEEK("Semaine"),
     THIS_MONTH("Mois"),
-    THIS_YEAR("Année"),
+    THIS_YEAR("Saison"),
     ALL_TIME("Tout"),
 }
 
-private fun List<Logbook?>?.filterByRange(range: TimeRange): List<Logbook?>? {
+internal fun List<Logbook?>?.filterByRange(range: TimeRange): List<Logbook?>? {
     if (range == TimeRange.ALL_TIME) return this
 
     val cutoff =
@@ -75,7 +75,7 @@ private fun List<Logbook?>?.filterByRange(range: TimeRange): List<Logbook?>? {
                 } else if (range == TimeRange.THIS_MONTH) {
                     set(Calendar.DAY_OF_MONTH, 1)
                 } else if (range == TimeRange.THIS_YEAR) {
-                    set(Calendar.DAY_OF_YEAR, 1)
+                    timeInMillis = com.toutie.fishing.feature.stats.seasonStart(System.currentTimeMillis())
                 }
             }
             .time
@@ -87,7 +87,7 @@ private fun List<Logbook?>?.filterByRange(range: TimeRange): List<Logbook?>? {
 }
 
 /** Début de la période choisie, en millisecondes (0 = tout). */
-private fun rangeCutoff(range: TimeRange): Long {
+internal fun rangeCutoff(range: TimeRange): Long {
     if (range == TimeRange.ALL_TIME) return 0L
     return Calendar.getInstance()
         .apply {
@@ -98,7 +98,7 @@ private fun rangeCutoff(range: TimeRange): Long {
             when (range) {
                 TimeRange.THIS_WEEK -> set(Calendar.DAY_OF_WEEK, firstDayOfWeek)
                 TimeRange.THIS_MONTH -> set(Calendar.DAY_OF_MONTH, 1)
-                TimeRange.THIS_YEAR -> set(Calendar.DAY_OF_YEAR, 1)
+                TimeRange.THIS_YEAR -> timeInMillis = com.toutie.fishing.feature.stats.seasonStart(System.currentTimeMillis())
                 else -> {}
             }
         }

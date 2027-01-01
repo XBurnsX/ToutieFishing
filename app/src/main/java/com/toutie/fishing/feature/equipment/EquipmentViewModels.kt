@@ -120,7 +120,7 @@ constructor(
                                     a.subcategory.isNotBlank() && a.subcategory !in category.subcategories ->
                                         "Le type « ${a.subcategory} » n'est pas dans ta liste. Je le garde comme nouveau type."
                                     a.brand.isBlank() && a.name.isBlank() && it.brand.isBlank() && it.name.isBlank() ->
-                                        "L'IA ne reconnaît pas ce leurre sur la photo (aucune marque visible). Écris la marque et le nom plus bas, puis relance l'analyse: Sol s'en servira."
+                                        "L'IA ne reconnaît pas ce leurre sur la photo (aucune marque visible). Écris la marque et le nom plus bas, puis relance l'analyse: Toutie s'en servira."
                                     else -> null
                                 },
                         )

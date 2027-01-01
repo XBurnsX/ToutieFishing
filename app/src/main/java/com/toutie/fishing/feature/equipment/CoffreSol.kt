@@ -2,6 +2,7 @@ package com.toutie.fishing.feature.equipment
 
 import android.content.Context
 import com.toutie.fishing.BuildConfig
+import com.toutie.fishing.core.ai.AiGateway
 import com.toutie.fishing.core.local.db.EquipmentEntity
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -54,44 +55,12 @@ class CoffreRepository @Inject constructor(@ApplicationContext private val conte
     suspend fun analyze(items: List<EquipmentEntity>): Result<CoffreProfile> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val key = BuildConfig.OPENAI_API
-                if (key.isBlank()) error("Clé OpenAI absente de local.properties")
                 if (items.isEmpty()) error("Ton coffre est vide")
 
                 val input = JSONArray()
                 items.sortedBy { it.id }.forEach { e -> input.put(describe(e)) }
-                val body =
-                    JSONObject()
-                        .put("model", "gpt-6.2-sol")
-                        .put("max_completion_tokens", 6000)
-                        .put("response_format", JSONObject().put("type", "json_object"))
-                        .put(
-                            "messages",
-                            JSONArray()
-                                .put(JSONObject().put("role", "system").put("content", PROMPT))
-                                .put(JSONObject().put("role", "user").put("content", "Voici tout le coffre du pêcheur:\n$input")),
-                        )
-                val request =
-                    Request.Builder()
-                        .url("https://api.openai.com/v1/chat/completions")
-                        .header("Authorization", "Bearer $key")
-                        .post(body.toString().toRequestBody("application/json".toMediaType()))
-                        .build()
-                val profile =
-                    client.newCall(request).execute().use { resp ->
-                        val text = resp.body?.string().orEmpty()
-                        if (!resp.isSuccessful) {
-                            error(
-                                when (resp.code) {
-                                    401 -> "Clé OpenAI refusée (401)"
-                                    429 -> "Limite ou crédit OpenAI atteint (429)"
-                                    else -> "Erreur OpenAI (${resp.code})"
-                                }
-                            )
-                        }
-                        val msg = JSONObject(text).getJSONArray("choices").getJSONObject(0).getJSONObject("message")
-                        parse(JSONObject(msg.getString("content")), items)
-                    }
+                val reply = AiGateway.complete("analyse_coffre", "gpt-6.2-sol", PROMPT, "Voici tout le coffre du pêcheur:\n$input", 10000)
+                val profile = parse(AiGateway.json(reply), items)
                 file.writeText(toJson(profile).toString())
                 _profile.value = profile
                 profile
@@ -132,7 +101,8 @@ class CoffreRepository @Inject constructor(@ApplicationContext private val conte
         for (i in 0 until sa.length()) {
             val o = sa.optJSONObject(i) ?: continue
             fun idOrNull(k: String) = o.optLong(k, -1).takeIf { it in valid }
-            setups += SetupNote(idOrNull("canne_id"), idOrNull("moulinet_id"), o.optString("note").trim(), ids(o.optJSONArray("leurres_trop_lourds")))
+            // « tooHeavy » = hors des limites de la canne (trop lourds + trop légers): c'est ce que le reste de l'appli lit.
+            setups += SetupNote(idOrNull("canne_id"), idOrNull("moulinet_id"), o.optString("note").trim(), (ids(o.optJSONArray("leurres_trop_lourds")) + ids(o.optJSONArray("leurres_trop_legers"))).distinct())
         }
         val gaps = j.optJSONArray("manques")?.let { a -> (0 until a.length()).map { a.optString(it).trim() }.filter { it.isNotBlank() } } ?: emptyList()
         return CoffreProfile(System.currentTimeMillis(), signatureOf(items), items.size, j.optString("resume").trim(), lures, setups, gaps)
@@ -207,13 +177,28 @@ class CoffreRepository @Inject constructor(@ApplicationContext private val conte
         val PROMPT =
             """
             Tu es un expert en pêche sportive au Québec. Le pêcheur vit à Port-Cartier (Côte-Nord) et pêche surtout la truite mouchetée dans de petits ruisseaux (moins de 5 m), des rivières et des bords de lac. Ses espèces: Truite mouchetée, Truite grise (touladi), Brochet, Bar rayé. Pas de pêche d'hiver.
+
             Tu reçois la liste complète de son équipement (leurres, cannes, moulinets, fils, etc.), avec des identifiants. Tu dois apprendre ce coffre pour t'en servir plus tard dans tes suggestions.
-            RÈGLES: base-toi seulement sur les données fournies. N'invente aucune caractéristique. Si une donnée manque (poids, puissance…), dis-le au lieu de deviner. N'utilise que les identifiants fournis. 1 oz = 28,35 g. Compare le poids des leurres (poids_g) avec le poids de leurre min et max de chaque canne (en oz).
+
+            DONNÉES
+            Chaque leurre peut avoir une fiche technique: conseils_ia (flottabilité, couche d'eau, action, comportement à l'arrêt, vibrations, reflets, bruit, risque d'accrochage, structures, technique principale et alternatives, descente en pieds par seconde, montage, à éviter quand, confiance), conditions_ia et especes_ia (scores de 0 à 100: 0-19 très inadapté, 20-39 peu adapté, 40-59 acceptable, 60-79 bien adapté, 80-94 excellent, 95-100 exceptionnel). "Inconnu" ou une donnée absente veut dire qu'on ne sait pas: n'en déduis rien. La descente est une estimation approximative.
+
+            RÈGLES
+            - Base-toi seulement sur les données fournies. N'invente aucune caractéristique. Si une donnée manque, dis-le. N'utilise que les identifiants fournis.
+            - Unités: longueurs en po, profondeurs et distances en pi, poids des leurres en g, poids des poissons en lb. N'écris jamais cm, m ni kg.
+            - Limites d'une canne: 1 oz = 28,35 g. Un leurre dont le poids correspond à la limite à l'arrondi près (1/16 oz = 1,77 g, 1/8 oz = 3,54 g, 1/4 oz = 7,09 g, 3/8 oz = 10,63 g, tolérance 0,05 g) est DANS les limites. Ne le signale pas.
+            - Le stock n'est pas fourni: ne parle jamais de leurres épuisés ou en quantité.
+- Dans tous tes textes (resume, note, role, pourquoi, manques), nomme un leurre par sa marque et son modèle (ajoute la couleur ou le poids seulement pour distinguer deux variantes). N'écris JAMAIS un identifiant dans une phrase: les identifiants servent seulement dans les listes d'identifiants.
+- Respecte la catégorie réelle du leurre (champ type). Une cuillère tournante à corps souple reste une cuillère tournante: elle ne comble pas un manque de leurres souples.
+            - Accorde la priorité à la truite mouchetée en petit ruisseau, rivière et bord de lac. Ne considère pas automatiquement l'absence de matériel spécialisé pour le touladi, le brochet ou le bar rayé comme une lacune importante. Évalue chaque manque selon son utilité réelle pour les habitudes du pêcheur.
+
             Réponds en JSON strict avec ces clés:
-            - resume: 2 à 3 phrases en français sur ce que contient le coffre et son point fort.
-            - leurres: liste d'objets {id, role (court, ex: "Polyvalent en ruisseau clair"), note (1 phrase), alternatives (identifiants d'autres leurres du coffre qui peuvent le remplacer dans les mêmes conditions; vide s'il n'y en a pas de vraiment équivalent)}. Un objet par leurre.
-            - ensembles: liste d'objets {canne_id, moulinet_id (ou null), note (1 phrase: l'ensemble convient-il aux leurres et au fil, et pourquoi), leurres_trop_lourds (identifiants des leurres plus lourds que le max de la canne ou plus légers que son min; vide si aucun ou si la canne n'a pas de limites)}. Un objet par canne.
-            - manques: liste de phrases courtes sur ce qui manque pour ses conditions (ex: "Aucun leurre souple pour l'eau trouble"). Vide si rien d'important.
+            - resume: 2 à 3 phrases sur ce que contient le coffre et son point fort.
+            - leurres: liste d'objets {id, role (court, fondé sur la couche d'eau, la technique principale et les conditions, ex: "Subsurface en eau claire, ruisseau"), note (1 phrase), alternatives (identifiants de leurres capables de remplir le même rôle dans des conditions similaires: compare la couche d'eau accessible, l'action, les vibrations, la vitesse de récupération, les conditions favorables et le poids; tiens compte des techniques alternatives compatibles; ne force jamais une équivalence; vide s'il n'y en a pas de vraiment équivalent)}. Un objet par leurre.
+            - ensembles: liste d'objets {canne_id, moulinet_id (ou null), note (1 phrase: l'ensemble convient-il aux leurres et au fil, et pourquoi), leurres_trop_lourds (identifiants plus lourds que le max de la canne), leurres_trop_legers (identifiants plus légers que le min de la canne); les deux vides si aucun ou si la canne n'a pas de limites}. Un objet par canne.
+            - couverture: liste d'objets {besoin, statut, leurres (identifiants), pourquoi}. Évalue les besoins utiles à ce pêcheur: les couches d'eau (surface, subsurface, mi-eau, près du fond), la flottabilité (flottant, suspendu, coulant), l'eau claire, légèrement trouble et trouble (vibrations et reflets), le courant faible, moyen et fort, les petits ruisseaux de moins de 5 m, les leurres souples avec leur montage. Ne compte dans leurres que du matériel utilisable: un leurre hors des limites de TOUTES les cannes du coffre ne compte jamais comme couverture (s'il est compatible avec une autre canne, précise laquelle dans pourquoi). statut = "Absent" (aucun leurre compatible et adapté, c'est-à-dire score d'au moins 60 pour ce besoin), "Limité" (une seule option pertinente, ou plusieurs options peu complémentaires) ou "Bien couvert" (au moins deux options adaptées et complémentaires). Le statut doit être cohérent avec la liste leurres et avec pourquoi. Un excellent leurre unique pour un besoin peut suffire: dis-le dans pourquoi au lieu de conclure automatiquement à un manque. pourquoi = 1 phrase sur l'utilité réelle pour ses habitudes.
+            - doublons: liste d'objets {leurres (identifiants), type, note}. type = "Redondance" (usages vraiment similaires) ou "Variation utile" (des finitions, poids ou tailles différents apportent des possibilités complémentaires selon la luminosité, la clarté de l'eau ou la profondeur). note = 1 phrase. Vide s'il n'y en a pas.
+            - manques: liste de phrases courtes, seulement pour les besoins dont le statut est "Absent" ou "Limité" et qui comptent vraiment pour ses habitudes. Vide si rien d'important.
             """
                 .trimIndent()
     }

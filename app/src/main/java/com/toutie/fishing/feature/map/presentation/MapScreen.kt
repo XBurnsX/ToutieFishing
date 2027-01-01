@@ -84,6 +84,8 @@ fun MapScreen(
     var catchSpot by remember { mutableStateOf<SpotEntity?>(null) }
     val catchesVm: com.toutie.fishing.feature.session.SessionCatchesViewModel = hiltViewModel()
     val allCatches by catchesVm.rows.collectAsState()
+    val otherCatches by catchesVm.others.collectAsState()
+    var otherToDelete by remember { mutableStateOf<com.toutie.fishing.core.local.db.SessionCatchEntity?>(null) }
     val dotDensity = LocalContext.current.resources.displayMetrics.density
     val spotCatches = catchSpot?.let { sp -> allCatches.filter { it.spotId == sp.id && it.lat != null && it.lng != null } }.orEmpty()
 
@@ -304,9 +306,20 @@ fun MapScreen(
             onMapLongClick = { latLng -> newSpotAt = latLng },
         ) {
             spots.forEach { spot ->
+                // remember(id, lat, lng): sans ça, un spot ajouté en tête de liste héritait de la position du spot précédent.
+                val spotState = remember(spot.id, spot.lat, spot.lng) { com.google.maps.android.compose.MarkerState(LatLng(spot.lat, spot.lng)) }
+                // Appui long sur le pin puis glisser: à la fin du geste, la nouvelle position est enregistrée.
+                androidx.compose.runtime.LaunchedEffect(spotState.dragState) {
+                    val p = spotState.position
+                    if (spotState.dragState == com.google.maps.android.compose.DragState.END &&
+                        (kotlin.math.abs(p.latitude - spot.lat) > 1e-7 || kotlin.math.abs(p.longitude - spot.lng) > 1e-7)
+                    ) {
+                        spotViewModel.move(spot, p.latitude, p.longitude)
+                    }
+                }
                 Marker(
-                    // remember(id, lat, lng): sans ça, un spot ajouté en tête de liste héritait de la position du spot précédent.
-                    state = remember(spot.id, spot.lat, spot.lng) { com.google.maps.android.compose.MarkerState(LatLng(spot.lat, spot.lng)) },
+                    state = spotState,
+                    draggable = true,
                     title = spot.name,
                     snippet = spot.waterType,
                     icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_AZURE),
@@ -328,12 +341,39 @@ fun MapScreen(
                     zIndex = com.toutie.fishing.feature.map.Z_CATCH,
                 )
             }
+            val purple = remember { com.toutie.fishing.feature.map.otherDot(dotDensity) }
+            otherCatches.filter { it.lat != null && it.lng != null }.forEach { c ->
+                Marker(
+                    state = remember(c.id, c.lat, c.lng) { com.google.maps.android.compose.MarkerState(LatLng(c.lat!!, c.lng!!)) },
+                    title = c.species,
+                    snippet = listOfNotNull(
+                        "Prise de " + c.otherName.ifBlank { "quelqu'un d'autre" },
+                        c.otherLure.takeIf { it.isNotBlank() },
+                        c.lengthCm?.let { com.toutie.fishing.core.Units.fmtIn(it) },
+                        c.place.takeIf { it.isNotBlank() },
+                    ).joinToString(" · "),
+                    icon = purple,
+                    anchor = androidx.compose.ui.geometry.Offset(0.5f, 0.5f),
+                    zIndex = com.toutie.fishing.feature.map.Z_CATCH,
+                    onInfoWindowLongClick = { otherToDelete = c },
+                )
+            }
             Clustering(
                 items = pins,
                 onClusterItemClick = { pin ->
                     onNavigateToDetail(pin.logbook.toToDetailState(isInEditMode = false))
                     true
                 },
+            )
+        }
+
+        otherToDelete?.let { c ->
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { otherToDelete = null },
+                title = { androidx.compose.material3.Text("Retirer cette épingle ?") },
+                text = { androidx.compose.material3.Text("${c.species} · prise de ${c.otherName.ifBlank { "quelqu'un d'autre" }}. Elle disparaît de la carte.") },
+                confirmButton = { androidx.compose.material3.TextButton(onClick = { catchesVm.deleteCatch(c.id); otherToDelete = null }) { androidx.compose.material3.Text("Retirer") } },
+                dismissButton = { androidx.compose.material3.TextButton(onClick = { otherToDelete = null }) { androidx.compose.material3.Text("Garder") } },
             )
         }
 

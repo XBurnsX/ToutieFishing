@@ -4,6 +4,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -102,149 +106,176 @@ fun ActiveSessionScreen(viewModel: ActiveSessionViewModel = hiltViewModel(), onC
     val ms = fishingMillis(s, now)
     val paused = s.pausedAt != null
 
+    val losses by viewModel.losses.collectAsState()
+    val gptPlan by viewModel.gptPlan.collectAsState()
+    val stats = lureStats(ui, now)
+    val Panel = Color(0xFF171719)
+    val Line = Color(0xFF393236)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(28.dp).clip(RoundedCornerShape(14.dp)).background(Red), contentAlignment = Alignment.Center) {
-                Text(if (ended) "✓" else "3", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            }
-            Spacer(Modifier.width(10.dp))
-            Text(if (ended) "Session terminée" else "Session active", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-        }
-        Spacer(Modifier.height(12.dp))
+        Text(if (ended) "Session terminée" else if (paused) "Session en pause" else "Session active", fontWeight = FontWeight.Bold, fontSize = 21.sp)
+        Spacer(Modifier.height(14.dp))
 
+        // Panneau chrono
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardBg).border(1.dp, Edge, RoundedCornerShape(16.dp)).padding(18.dp)
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF271315), Panel, Panel), start = androidx.compose.ui.geometry.Offset.Zero, end = androidx.compose.ui.geometry.Offset(1000f, 1400f)))
+                .padding(horizontal = 12.dp, vertical = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("Temps de pêche", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
-                clock(ms),
-                Modifier.fillMaxWidth().alpha(if (paused) 0.5f else 1f),
-                textAlign = TextAlign.Center,
-                fontSize = 44.sp,
-                fontWeight = FontWeight.Bold,
+                listOf(s.spotName, ui.species.joinToString(", ")).filter { it.isNotBlank() }.joinToString(" · "),
+                fontSize = 12.sp, color = Color(0xFFBCBCC3), textAlign = TextAlign.Center,
             )
-            Text(
-                if (paused) "${s.spotName} · en pause" else s.spotName,
-                Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(16.dp))
-            Row(Modifier.fillMaxWidth()) {
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("${ui.catches.size}", fontSize = 34.sp, fontWeight = FontWeight.Bold)
-                    Text("Prises", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(perHour(ui.catches.size, ms), fontSize = 34.sp, fontWeight = FontWeight.Bold)
-                    Text("Prises/h", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(clock(ms), fontSize = 46.sp, fontWeight = FontWeight.Bold, modifier = Modifier.alpha(if (paused) 0.5f else 1f))
+            Text("Temps de pêche · pauses exclues", fontSize = 12.sp, color = Color(0xFFBCBCC3))
+            Spacer(Modifier.height(14.dp))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
+                listOf(
+                    ui.catches.size.toString() to "Prises",
+                    perHour(ui.catches.size, ms) to "Prises/h",
+                    losses.toString() to "Leurres perdus",
+                ).forEachIndexed { i, (v, l) ->
+                    if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(Line))
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(v, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        Text(l, fontSize = 12.sp, color = Color(0xFFBCBCC3))
+                    }
                 }
             }
-            Spacer(Modifier.height(14.dp))
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Edge))
-            Spacer(Modifier.height(14.dp))
+        }
+        ui.rod?.let { r -> Text("Canne · ${lureTitle(r)}", fontSize = 12.sp, color = Color(0xFFBCBCC3), modifier = Modifier.padding(top = 6.dp)) }
 
-            if (!ended) {
-                Text("Leurre actuellement utilisé", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(8.dp))
-                CurrentLure(ui.currentLure, enabled = !paused) { dialog = "lost" }
-                Spacer(Modifier.height(14.dp))
-                Button(
-                    onClick = { dialog = "catch" },
-                    enabled = !paused,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                ) {
-                    Icon(Icons.Filled.Add, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Ajouter une prise", fontWeight = FontWeight.Bold)
-                }
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ActionTile("Changer de leurre", Icons.Filled.Refresh, Modifier.weight(1f).alpha(if (paused) 0.4f else 1f), enabled = !paused) { dialog = "change" }
-                    ActionTile("Suggestions", Icons.Filled.AutoAwesome, Modifier.weight(1f).alpha(if (paused) 0.4f else 1f), enabled = !paused) { dialog = "suggest" }
-                }
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ActionTile("Carte Deeper", Icons.Filled.Map, Modifier.weight(1f).alpha(0.4f), enabled = false) {}
-                    ActionTile(if (paused) "Reprendre" else "Pause", if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, Modifier.weight(1f)) {
-                        viewModel.togglePause()
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                OutlinedButton(
-                    onClick = { dialog = "end" },
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, Edge),
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                ) {
-                    Text("Terminer la session", color = Red)
-                }
-                if (ui.catches.isNotEmpty()) {
-                    TextButton(onClick = { viewModel.undoCatch() }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                        Text("Annuler la dernière prise", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-                    }
-                }
-            } else {
-                Text("Efficacité des leurres", fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
-                val stats = lureStats(ui, now)
-                if (stats.isEmpty()) {
-                    Text("Aucun leurre utilisé.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                stats.forEach { st ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (!ended) {
+            Row(Modifier.padding(top = 17.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(com.toutie.fishing.feature.home.presentation.component.LucideFish, null, tint = Color(0xFFFF625C), modifier = Modifier.size(19.dp))
+                Spacer(Modifier.width(7.dp))
+                Text("Leurre en cours", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
+            val cl = ui.currentLure
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel).padding(14.dp)) {
+                if (cl == null) {
+                    SessBtn("Choisir un leurre", Icons.Filled.Refresh, Modifier.fillMaxWidth(), enabled = !paused) { dialog = "change" }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(54.dp).clip(RoundedCornerShape(11.dp)).background(Color.White)) {
+                            cl.photoPath?.let { AsyncImage(File(it), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
+                        }
+                        Spacer(Modifier.width(9.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(st.lure?.let { lureTitle(it) } ?: "Leurre supprimé", fontWeight = FontWeight.SemiBold)
-                            st.lure?.let { l -> lureSub(l).takeIf { it.isNotBlank() }?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text("${st.catches} prise(s)", fontWeight = FontWeight.Bold)
+                            Text(lureTitle(cl), fontWeight = FontWeight.Bold)
                             Text(
-                                "${short(st.millis)} · ${perHour(st.catches, st.millis)}/h",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                listOf(lureSub(cl), "×${cl.quantity}").filter { it.isNotBlank() }.joinToString(" · "),
+                                fontSize = 12.sp, color = Color(0xFFBCBCC3), modifier = Modifier.padding(top = 4.dp),
+                            )
+                            Text(
+                                clock(stats.firstOrNull { it.lure?.id == cl.id }?.millis ?: 0L),
+                                fontSize = 12.sp, color = Color(0xFFBCBCC3), modifier = Modifier.padding(top = 4.dp),
                             )
                         }
-                    }
-                }
-                Text(
-                    "Le chrono général continue; chaque leurre garde son propre temps d'utilisation, pauses déduites.",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-                if (ui.catches.isNotEmpty()) {
-                    Spacer(Modifier.height(12.dp))
-                    Text("Prises", fontWeight = FontWeight.Bold)
-                    ui.catches.forEach { c ->
-                        val bits =
-                            listOfNotNull(
-                                c.lengthCm?.let { com.toutie.fishing.core.Units.fmtIn(it) },
-                                c.weightLb?.let { String.format(Locale.FRENCH, "%.1f lb", it) },
-                                when (c.released) { true -> "relâchée"; false -> "gardée"; null -> null },
-                                c.place.takeIf { it.isNotBlank() },
-                                if (c.lat != null) "sur la carte" else null,
-                            )
                         Text(
-                            c.species + if (bits.isEmpty()) "" else " · " + bits.joinToString(" · "),
-                            fontSize = 13.sp,
-                            modifier = Modifier.padding(top = 4.dp),
+                            "Perdu", color = Color(0xFFFF7772), fontSize = 13.sp,
+                            modifier = Modifier.alpha(if (paused) 0.4f else 1f).clip(RoundedCornerShape(10.dp))
+                                .border(1.dp, Color(0xFFC74040), RoundedCornerShape(10.dp)).clickable(enabled = !paused) { dialog = "lost" }.padding(9.dp),
                         )
                     }
                 }
-                val bySpecies = ui.catches.groupBy { it.species }.map { "${it.key}: ${it.value.size}" }
-                if (bySpecies.isNotEmpty()) {
-                    Spacer(Modifier.height(10.dp))
-                    Text("Espèces: ${bySpecies.joinToString(" · ")}", fontSize = 13.sp)
-                }
-                Spacer(Modifier.height(16.dp))
-                Button(onClick = onClose, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                    Text("Fermer")
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(top = 10.dp).alpha(if (paused) 0.4f else 1f).clip(RoundedCornerShape(14.dp)).background(Color(0xFFDC332F))
+                    .clickable(enabled = !paused) { dialog = "catch" }.padding(vertical = 16.dp),
+                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.Add, null, tint = Color.White, modifier = Modifier.size(19.dp))
+                Spacer(Modifier.width(9.dp))
+                Text("Ajouter une prise", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                SessBtn("Changer de leurre", Icons.Filled.Refresh, Modifier.weight(1f), column = true, enabled = !paused) { dialog = "change" }
+                SessBtn("Suggestions", Icons.Filled.AutoAwesome, Modifier.weight(1f), column = true, enabled = !paused) { dialog = "suggest" }
+            }
+            Spacer(Modifier.height(9.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                SessBtn("Carte Deeper", Icons.Filled.Map, Modifier.weight(1f), column = true, enabled = false) {}
+                SessBtn(if (paused) "Reprendre" else "Pause", if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, Modifier.weight(1f), column = true) { viewModel.togglePause() }
+            }
+            ui.catches.lastOrNull()?.let { c ->
+                Text(
+                    "✓ " + c.species + " · " + when (c.released) { true -> "Relâchée"; false -> "Gardée"; null -> "" } +
+                        (if (c.place.isNotBlank()) " · " + c.place else "") + (if (c.photo.isNotBlank()) " · Photo jointe" else ""),
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF292022)).padding(10.dp),
+                )
+                SessBtn("Annuler la dernière prise", null, Modifier.fillMaxWidth().padding(top = 10.dp)) { viewModel.undoCatch() }
+            }
+            SessBtn("Terminer la session", null, Modifier.fillMaxWidth().padding(top = 10.dp), textColor = Color(0xFFFF625C)) { dialog = "end" }
+            cl?.let { l ->
+                var tips by rememberSaveable { mutableStateOf(false) }
+                Column(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFF171719)).padding(14.dp)) {
+                    Row(Modifier.fillMaxWidth().clickable { tips = !tips }, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Conseils de Toutie · " + lureTitle(l), fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Icon(if (tips) Icons.Filled.KeyboardArrowDown else Icons.Filled.ChevronRight, null, tint = Color(0xFFBBBBBB))
+                    }
+                    if (tips) {
+                        val ctx = guideCtx(ui.spot, ui.species, ui.spot?.current, ui.spot?.clarity, s.sky)
+                        SolCastGuide(l, ui.suggestions.firstOrNull { it.first.lure.id == l.id }?.first, ctx, Modifier.padding(top = 10.dp), gpt = gptPlan?.lures?.firstOrNull { it.lureId == l.id }, lureName = { id -> ui.allLures.firstOrNull { it.id == id }?.let(::lureTitle) }, zone = zoneFor(ui.spot, gptPlan?.lures?.firstOrNull { it.lureId == l.id }))
+                    }
                 }
             }
+        } else {
+            Row(Modifier.padding(top = 17.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.AutoAwesome, null, tint = Color(0xFFFF625C), modifier = Modifier.size(19.dp))
+                Spacer(Modifier.width(7.dp))
+                Text("Efficacité des leurres", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel).padding(14.dp)) {
+                if (stats.isEmpty()) Text("Aucun leurre utilisé.", color = Color(0xFFBCBCC3))
+                stats.forEach { st ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(54.dp).clip(RoundedCornerShape(11.dp)).background(Color.White)) {
+                            st.lure?.photoPath?.let { AsyncImage(File(it), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
+                        }
+                        Spacer(Modifier.width(9.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(st.lure?.let { lureTitle(it) } ?: "Leurre supprimé", fontWeight = FontWeight.Bold)
+                            Text("${short(st.millis)} · ${st.catches} prise(s)", fontSize = 12.sp, color = Color(0xFFBCBCC3), modifier = Modifier.padding(top = 3.dp))
+                        }
+                        Text(if (st.millis >= 900_000) "${perHour(st.catches, st.millis)}/h" else "—", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            Text("Rendement après 15 min d’utilisation, pauses exclues.", fontSize = 12.sp, color = Color(0xFFBCBCC3), modifier = Modifier.padding(top = 4.dp))
+            Row(Modifier.padding(top = 17.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(com.toutie.fishing.feature.home.presentation.component.LucideFish, null, tint = Color(0xFFFF625C), modifier = Modifier.size(19.dp))
+                Spacer(Modifier.width(7.dp))
+                Text("Mes prises", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel).padding(14.dp)) {
+                if (ui.catches.isEmpty()) Text("Aucune prise enregistrée.", fontSize = 12.sp, color = Color(0xFFBCBCC3))
+                ui.catches.forEach { c ->
+                    val bits =
+                        listOfNotNull(
+                            c.lengthCm?.let { com.toutie.fishing.core.Units.fmtIn(it) },
+                            c.weightLb?.let { String.format(Locale.FRENCH, "%.1f lb", it) },
+                            when (c.released) { true -> "Relâchée"; false -> "Gardée"; null -> null },
+                            c.place.takeIf { it.isNotBlank() },
+                            if (c.lat != null) "Sur la carte" else null,
+                            c.note.takeIf { it.isNotBlank() },
+                        )
+                    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                        Text(c.species, fontWeight = FontWeight.Bold)
+                        if (bits.isNotEmpty()) Text(bits.joinToString(" · "), fontSize = 12.sp, color = Color(0xFFBCBCC3), modifier = Modifier.padding(top = 4.dp))
+                        if (c.photo.isNotBlank()) AsyncImage(File(c.photo), null, Modifier.fillMaxWidth().heightIn(max = 250.dp).padding(top = 9.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Fit)
+                    }
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFDC332F)).clickable(onClick = onClose).padding(vertical = 16.dp),
+                horizontalArrangement = Arrangement.Center,
+            ) { Text("Fermer", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White) }
         }
+        Spacer(Modifier.height(12.dp))
     }
 
     when (dialog) {
@@ -277,10 +308,17 @@ fun ActiveSessionScreen(viewModel: ActiveSessionViewModel = hiltViewModel(), onC
             )
         "suggest" -> {
             val advice by viewModel.advice.collectAsState()
+            val noBite by viewModel.noBite.collectAsState()
             SuggestDialog(
                 ui = ui,
                 advice = advice,
-                onAddPhoto = viewModel::addPhoto,
+                fishingMs = ms,
+                now = now,
+                gptPlan = gptPlan,
+                noBite = noBite,
+                onNoBite = viewModel::askNoBite,
+                onObserved = viewModel::setObserved,
+                onAddPhoto = { uri, cam -> viewModel.addPhoto(uri, cam) },
                 onRemovePhoto = viewModel::removePhoto,
                 onAsk = viewModel::askSol,
                 onPickLure = {
@@ -302,7 +340,7 @@ fun ActiveSessionScreen(viewModel: ActiveSessionViewModel = hiltViewModel(), onC
                             Spacer(Modifier.height(8.dp))
                             Text(
                                 if (l.quantity <= 1)
-                                    "C'est ton dernier exemplaire. Son historique sera conservé, mais Sol ne te le proposera plus jusqu'à son rachat."
+                                    "C'est ton dernier exemplaire. Son historique sera conservé, mais Toutie ne te le proposera plus jusqu'à son rachat."
                                 else
                                     "Il te restera ${l.quantity - 1} exemplaire${if (l.quantity - 1 > 1) "s" else ""} dans ton coffre.",
                             )
@@ -323,12 +361,12 @@ fun ActiveSessionScreen(viewModel: ActiveSessionViewModel = hiltViewModel(), onC
             val noneLeft = ui.allLures.none { it.quantity > 0 }
             AlertDialog(
                 onDismissRequest = { dialog = "" },
-                title = { Text("Sol — Leurre de remplacement", fontSize = 15.sp, fontWeight = FontWeight.SemiBold) },
+                title = { Text("Toutie — Leurre de remplacement", fontSize = 15.sp, fontWeight = FontWeight.SemiBold) },
                 text = {
                     Text(
                         if (noneLeft)
                             "Tu n'as plus de ${lostName.ifBlank { "ce leurre" }}, et ton coffre ne contient plus aucun autre leurre disponible. " +
-                                "Sol peut quand même te conseiller où lancer. Pense à en ajouter ou à en racheter dans Mon équipement."
+                                "Toutie peut quand même te conseiller où lancer. Pense à en ajouter ou à en racheter dans Mon équipement."
                         else
                             "Tu n'as plus de ${lostName.ifBlank { "ce leurre" }}. " +
                                 "Voici les meilleures alternatives disponibles dans ton coffre pour les conditions actuelles.",
@@ -445,4 +483,29 @@ private fun LurePicker(
             }
         },
     )
+}
+
+@Composable
+private fun SessBtn(
+    label: String,
+    icon: ImageVector?,
+    modifier: Modifier,
+    column: Boolean = false,
+    enabled: Boolean = true,
+    textColor: Color = Color.White,
+    onClick: () -> Unit,
+) {
+    val m = modifier.alpha(if (enabled) 1f else 0.4f).clip(RoundedCornerShape(14.dp)).background(Color(0xFF1C1C1F))
+        .border(1.dp, Color(0xFF303035), RoundedCornerShape(14.dp)).clickable(enabled = enabled, onClick = onClick).padding(vertical = 13.dp, horizontal = 5.dp)
+    if (column) {
+        Column(m, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            icon?.let { Icon(it, null, tint = Color.White, modifier = Modifier.size(19.dp)) }
+            Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = textColor)
+        }
+    } else {
+        Row(m, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            icon?.let { Icon(it, null, tint = Color.White, modifier = Modifier.size(19.dp)); Spacer(Modifier.width(9.dp)) }
+            Text(label, fontWeight = FontWeight.SemiBold, color = textColor)
+        }
+    }
 }

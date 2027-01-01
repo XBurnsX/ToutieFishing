@@ -84,6 +84,38 @@ object Migrations {
             }
         }
 
+    val MIGRATION_22_23: Migration =
+        object : Migration(22, 23) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE sessions ADD COLUMN obsCurrent TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE sessions ADD COLUMN obsClarity TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+    val MIGRATION_21_22: Migration =
+        object : Migration(21, 22) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE sessions ADD COLUMN chosenCurrent TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE sessions ADD COLUMN chosenClarity TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+    val MIGRATION_20_21: Migration =
+        object : Migration(20, 21) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE session_catches ADD COLUMN byOther INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE session_catches ADD COLUMN otherName TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE session_catches ADD COLUMN otherLure TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+    val MIGRATION_19_20: Migration =
+        object : Migration(19, 20) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE session_catches ADD COLUMN photo TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
     val MIGRATION_18_19: Migration =
         object : Migration(18, 19) {
             override fun migrate(db: SupportSQLiteDatabase) {

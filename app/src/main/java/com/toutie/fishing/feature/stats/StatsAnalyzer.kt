@@ -1,6 +1,7 @@
 package com.toutie.fishing.feature.stats
 
 import com.toutie.fishing.BuildConfig
+import com.toutie.fishing.core.ai.AiGateway
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -19,46 +20,17 @@ data class StatsAnalysis(val summary: String, val findings: List<StatFinding>, v
 
 /** Sol lit tes résultats réels (pas la théorie) et dit ce qu'on peut en conclure, en tenant compte de l'échantillon. */
 @Singleton
-class StatsAnalyzer @Inject constructor() {
+class StatsAnalyzer @Inject constructor(@dagger.hilt.android.qualifiers.ApplicationContext private val appContext: android.content.Context) {
     private val client = OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(120, TimeUnit.SECONDS).build()
 
     suspend fun analyze(period: StatsPeriod, species: String?, d: StatsData): Result<StatsAnalysis> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val key = BuildConfig.OPENAI_API
-                if (key.isBlank()) error("Clé OpenAI absente de local.properties")
                 if (d.outings == 0) error("Aucune sortie dans cette période")
-                val body =
-                    JSONObject()
-                        .put("model", "gpt-6.2-sol")
-                        .put("max_completion_tokens", 4000)
-                        .put("response_format", JSONObject().put("type", "json_object"))
-                        .put(
-                            "messages",
-                            JSONArray()
-                                .put(JSONObject().put("role", "system").put("content", PROMPT))
-                                .put(JSONObject().put("role", "user").put("content", "Résultats du pêcheur:\n${toJson(period, species, d)}")),
-                        )
-                val request =
-                    Request.Builder()
-                        .url("https://api.openai.com/v1/chat/completions")
-                        .header("Authorization", "Bearer $key")
-                        .post(body.toString().toRequestBody("application/json".toMediaType()))
-                        .build()
-                client.newCall(request).execute().use { resp ->
-                    val text = resp.body?.string().orEmpty()
-                    if (!resp.isSuccessful) {
-                        error(
-                            when (resp.code) {
-                                401 -> "Clé OpenAI refusée (401)"
-                                429 -> "Limite ou crédit OpenAI atteint (429)"
-                                else -> "Erreur OpenAI (${resp.code})"
-                            }
-                        )
-                    }
-                    val msg = JSONObject(text).getJSONArray("choices").getJSONObject(0).getJSONObject("message")
-                    parse(JSONObject(msg.getString("content")))
-                }
+                val userMsg = "Résultats du pêcheur:\n${toJson(period, species, d)}"
+                if (BuildConfig.DEBUG) runCatching { java.io.File(appContext.filesDir, "test-v2/plan/last_stats_ctx.txt").also { it.parentFile?.mkdirs() }.writeText(userMsg) }
+                val reply = AiGateway.complete("statistiques", "gpt-6.2-sol", PROMPT, userMsg, 4000)
+                parse(AiGateway.json(reply))
             }
         }
 
@@ -76,13 +48,16 @@ class StatsAnalyzer @Inject constructor() {
         return StatsAnalysis(j.optString("resume").trim(), f, tr, j.optString("limites").trim())
     }
 
+    /** Durée au format hh:mm:ss, comme le pêcheur la lit. */
+    private fun hms(ms: Long): String = hhmmss(ms)
+
     private fun toJson(period: StatsPeriod, species: String?, d: StatsData): JSONObject {
         fun grp(l: List<StatGroup>) =
             JSONArray().also { a ->
                 l.forEach { g ->
                     a.put(
                         JSONObject().put("nom", g.name).put("sorties", g.outings).put("sorties_sans_prise", g.emptyOutings).put("prises", g.catches)
-                            .put("heures_de_peche", g.millis / 3_600_000.0).put("prises_par_heure", g.perHour ?: JSONObject.NULL)
+                            .put("temps_de_peche_hh_mm_ss", hms(g.millis)).put("prises_par_heure", g.perHour ?: JSONObject.NULL)
                     )
                 }
             }
@@ -92,7 +67,7 @@ class StatsAnalyzer @Inject constructor() {
             .put("prises", d.fish)
             .put("sorties", d.outings)
             .put("sorties_avec_prises", d.outingsWithCatch)
-            .put("heures_de_peche", d.millis / 3_600_000.0)
+            .put("temps_de_peche_hh_mm_ss", hms(d.millis))
             .put("longueur_moyenne_po", d.avgCm?.let { Math.round(it / 2.54 * 10) / 10.0 } ?: JSONObject.NULL)
             .put("poids_moyen_lb", d.avgLb ?: JSONObject.NULL)
             .put(
@@ -101,7 +76,21 @@ class StatsAnalyzer @Inject constructor() {
                     d.lures.forEach { l ->
                         a.put(
                             JSONObject().put("nom", l.title).put("details", l.sub).put("prises", l.catches)
-                                .put("heures_d_usage", l.millis / 3_600_000.0).put("prises_par_heure", l.perHour ?: JSONObject.NULL)
+                                .put("sorties_ou_utilise", l.outings)
+                                .put("temps_d_usage_hh_mm_ss", hms(l.millis)).put("prises_par_heure", l.perHour ?: JSONObject.NULL)
+                                .put(
+                                    "par_spot",
+                                    JSONArray().also { sa ->
+                                        l.bySpot.forEach { r ->
+                                            sa.put(
+                                                JSONObject().put("spot", r.spot).put("sorties", r.outings).put("prises", r.catches)
+                                                    .put("temps_d_usage_hh_mm_ss", hms(r.millis))
+                                                    .put("prises_par_heure", if (r.millis >= MIN_MS) r.catches * 3_600_000.0 / r.millis else JSONObject.NULL)
+                                            )
+                                        }
+                                    },
+                                )
+                                .put("prises_par_espece", JSONObject().also { o -> l.bySpecies.forEach { (sp, n) -> o.put(sp, n) } })
                         )
                     }
                 },
@@ -122,6 +111,34 @@ class StatsAnalyzer @Inject constructor() {
                     .put("non_renseignees", d.release.unknown)
                     .put("pourcentage_relachees_parmi_les_renseignees", d.release.percent ?: JSONObject.NULL),
             )
+            .put("duree_moyenne_d_une_sortie_hh_mm_ss", hms(d.avgSessionMs))
+            .put("sorties_sans_rendement_horaire_pauses_inconnues", d.hourSessionsSkipped)
+            .put("especes_disponibles", JSONArray(d.speciesAvailable))
+            .put(
+                "records_par_espece",
+                JSONArray().also { a ->
+                    d.records.forEach { r ->
+                        a.put(
+                            JSONObject().put("espece", r.species).put("prises", r.count)
+                                .put("plus_longue_po", r.maxCm?.let { Math.round(it / 2.54 * 10) / 10.0 } ?: JSONObject.NULL)
+                                .put("plus_lourde_lb", r.maxLb ?: JSONObject.NULL)
+                        )
+                    }
+                },
+            )
+            .put("remise_a_l_eau_par_espece", JSONArray().also { a -> d.releaseBySpecies.forEach { r -> a.put(JSONObject().put("espece", r.species).put("relachees", r.released).put("gardees", r.kept).put("non_renseignees", r.unknown)) } })
+            .put("gardes_par_espece", JSONArray().also { a -> d.harvest.bySpecies.forEach { r -> a.put(JSONObject().put("espece", r.name).put("gardes", r.kept).put("poids_lb_des_pesees", r.weightLb).put("gardes_avec_poids", r.weighed)) } })
+            .put("gardes_par_spot", JSONArray().also { a -> d.harvest.bySpot.forEach { r -> a.put(JSONObject().put("spot", r.name).put("gardes", r.kept).put("poids_lb_des_pesees", r.weightLb).put("gardes_avec_poids", r.weighed)) } })
+            .put(
+                "sorties_sans_prise",
+                JSONObject().put("total", d.fails.empty).put("sorties_terminees", d.fails.done)
+                    .put("conditions_ou_ca_arrive_le_plus", JSONArray().also { a -> d.fails.worst.forEach { (k, g) -> a.put(JSONObject().put("type", k).put("condition", g.name).put("sorties_terminees", g.doneOutings).put("sans_prise", g.emptyOutings)) } }),
+            )
+            .put(
+                "leurre_suggere_par_l_appli_vs_autre",
+                JSONObject().put("suivi", grp(listOf(d.suggestion.followed))).put("autre", grp(listOf(d.suggestion.other))).put("usages_inconnus", d.suggestion.unknownUses),
+            )
+            .put("score_annonce_vs_rendement_reel", JSONObject().put("tranches", grp(d.calibration.bands)).put("sorties_sans_score", d.calibration.withoutScore))
             .put("spots", grp(d.spots))
             .put(
                 "saisons",
@@ -130,7 +147,7 @@ class StatsAnalyzer @Inject constructor() {
                         a.put(
                             JSONObject().put("saison", se.year).put("sorties", se.outings).put("prises", se.catches)
                                 .put("gardes", se.kept).put("poids_garde_lb", se.keptLb)
-                                .put("minutes_de_peche", se.millis / 60_000).put("prises_par_heure", se.perHour ?: JSONObject.NULL)
+                                .put("temps_de_peche_hh_mm_ss", hms(se.millis)).put("prises_par_heure", se.perHour ?: JSONObject.NULL)
                         )
                     }
                 },
@@ -142,9 +159,9 @@ class StatsAnalyzer @Inject constructor() {
             .put(
                 "avant_la_premiere_prise",
                 JSONObject()
-                    .put("mediane_minutes", d.firstCatch.medianMs?.let { it / 60_000 } ?: JSONObject.NULL)
-                    .put("moyenne_minutes", d.firstCatch.avgMs?.let { it / 60_000 } ?: JSONObject.NULL)
-                    .put("meilleure_minutes", d.firstCatch.bestMs?.let { it / 60_000 } ?: JSONObject.NULL)
+                    .put("mediane_hh_mm_ss", d.firstCatch.medianMs?.let { hms(it) } ?: JSONObject.NULL)
+                    .put("moyenne_hh_mm_ss", d.firstCatch.avgMs?.let { hms(it) } ?: JSONObject.NULL)
+                    .put("meilleure_hh_mm_ss", d.firstCatch.bestMs?.let { hms(it) } ?: JSONObject.NULL)
                     .put("sorties_avec_prise", d.firstCatch.waits.size)
                     .put("sorties_sans_prise", d.firstCatch.noCatch),
             )
@@ -167,7 +184,7 @@ class StatsAnalyzer @Inject constructor() {
                 "rendement_par_tranche_de_2h",
                 JSONObject().also { o ->
                     d.hourRates.forEach { r ->
-                        o.put("${r.hour}h", JSONObject().put("prises", r.catches).put("minutes_de_peche", r.millis / 60_000).put("prises_par_heure", r.perHour ?: JSONObject.NULL))
+                        o.put("${r.hour}h", JSONObject().put("prises", r.catches).put("temps_de_peche_hh_mm_ss", hms(r.millis)).put("prises_par_heure", r.perHour ?: JSONObject.NULL))
                     }
                 },
             )
@@ -181,11 +198,14 @@ class StatsAnalyzer @Inject constructor() {
             La statistique la plus importante est le nombre de prises par heure d'usage d'un leurre, jamais le nombre de prises seul: un leurre utilisé 4 h avec 20 prises est meilleur qu'un leurre utilisé 30 h avec 40 prises.
             Règles strictes:
             - Tiens compte de la taille de l'échantillon (sorties, heures, prises). Avec moins d'environ 5 prises ou moins d'environ 2 heures d'usage pour un élément, ne tire PAS de conclusion: dis que les données sont insuffisantes.
-            - N'invente rien qui n'est pas dans les données. Une corrélation n'est pas une cause; formule en tendances observées, pas en certitudes.
+            - N'invente rien qui n'est pas dans les données. Ne cite JAMAIS un nombre absent des données. Tu reçois TOUTES les statistiques de l'appli, y compris pour chaque leurre ses sorties, ses résultats par spot et ses prises par espèce: utilise-les pour comparer à spot égal (un leurre bon sur un seul spot peut seulement refléter ce spot). Une corrélation n'est pas une cause; formule en tendances observées, pas en certitudes.
+            - Toutes les durées sont au format hh:mm:ss (heures:minutes:secondes) et les clés finissent par _hh_mm_ss. Cite-les dans ce même format, jamais en heures décimales.
             - Les valeurs null (prises_par_heure) veulent dire données insuffisantes.
             - Chaque constat porte une fiabilité: "faible", "moyenne" ou "bonne", selon la taille de l'échantillon.
             - Dans "a_essayer", propose des tests concrets pour mieux départager les leurres, les heures ou les conditions (par exemple utiliser davantage un leurre peu testé).
             - Écris en français québécois simple, court, sans exagérer.
+            - Unités: poids des poissons en lb, longueurs en pouces (po), poids des leurres en grammes (g), virgule décimale. N'écris jamais kg, cm ni m.
+            - Ne parle jamais de règlement, de permis, de sécurité ni de date à vérifier.
             Réponds en JSON strict avec exactement ces clés: resume (2 phrases max), constats (liste de {texte, fiabilite}), a_essayer (liste de textes), limites (texte: ce que ces données ne permettent pas encore de dire).
             """
                 .trimIndent()

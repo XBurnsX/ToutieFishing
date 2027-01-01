@@ -22,6 +22,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,6 +54,7 @@ fun CatchesList(
     isLoading: Boolean,
     onItemClick: (logbook: Logbook?) -> Unit,
     sessionRows: List<com.toutie.fishing.feature.session.CatchRow> = emptyList(),
+    onCountChange: (Int) -> Unit = {},
     onMoreClick: (logbook: Logbook?) -> Unit,
 ) {
     val catchesVm: com.toutie.fishing.feature.session.SessionCatchesViewModel = androidx.hilt.navigation.compose.hiltViewModel()
@@ -66,6 +72,60 @@ fun CatchesList(
             onDismiss = { editingId = null },
         )
     }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var filtersOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    var ascending by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    var statusIdx by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(0) }
+    var photoIdx by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(0) }
+    var lureIdx by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(0) }
+    var openId by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<Long?>(null) }
+    var pickFor by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<Long?>(null) }
+    val picker =
+        androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri ->
+            val id = pickFor
+            pickFor = null
+            if (uri != null && id != null) {
+                scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                    com.toutie.fishing.feature.equipment.loadScaledBitmap(context, uri)?.let { bmp ->
+                        val path = com.toutie.fishing.feature.equipment.saveJpeg(context, bmp)
+                        catchesVm.setPhoto(id, path)
+                        openId = id
+                    }
+                }
+            }
+        }
+    val logPairs =
+        remember(logbooks) {
+            logbooks.orEmpty().filterNotNull().mapIndexedNotNull { i, l ->
+                val at = l.waktuPenangkapan?.toDate()?.time ?: return@mapIndexedNotNull null
+                com.toutie.fishing.feature.session.CatchRow(
+                    id = -(i + 1).toLong(), at = at, species = l.jenisIkan.orEmpty().ifBlank { "Poisson" },
+                    lengthCm = l.panjangIkan, weightLb = l.beratIkan?.let { it * 2.20462262 }, released = l.dilepaskan,
+                    place = l.tempatPenangkapan.orEmpty(), note = l.catatan.orEmpty(), lat = null, lng = null, spotId = null,
+                    spotName = "", lureName = l.umpan.orEmpty(), photo = l.fotoIkan.orEmpty(),
+                ) to l
+            }
+        }
+    val logById = remember(logPairs) { logPairs.associate { it.first.id to it.second } }
+    val allRows = remember(sessionRows, logPairs) { sessionRows + logPairs.map { it.first } }
+    val lureNames = remember(allRows) { allRows.map { it.lureName.trim() }.filter { it.isNotEmpty() }.distinct().sorted() }
+    val norm = { s: String -> java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "") }
+    val shownRows =
+        remember(allRows, query, statusIdx, photoIdx, lureIdx, ascending, lureNames) {
+            val q = norm(query.trim())
+            allRows
+                .filter { r ->
+                    q.isEmpty() ||
+                        norm(listOf(r.species, r.spotName, r.place, r.lureName, r.note, r.lengthCm?.let { com.toutie.fishing.core.Units.fmtIn(it) }.orEmpty()).joinToString(" ")).contains(q)
+                }
+                .filter { r -> statusIdx == 0 || (statusIdx == 1 && r.released == false) || (statusIdx == 2 && r.released == true) }
+                .filter { r -> val has = r.photo.isNotBlank(); photoIdx == 0 || (photoIdx == 1 && has) || (photoIdx == 2 && !has) }
+                .filter { r -> lureIdx == 0 || r.lureName.trim() == lureNames.getOrNull(lureIdx - 1) }
+                .let { l -> if (ascending) l.sortedBy { it.at } else l.sortedByDescending { it.at } }
+        }
+    LaunchedEffect(shownRows.size) { onCountChange(shownRows.size) }
+    val dayFmt = remember { java.text.SimpleDateFormat("d MMMM yyyy", java.util.Locale.FRENCH) }
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         if (isLoading) {
             Box(modifier = Modifier.fillMaxSize().padding(top = 56.dp)) {
@@ -103,52 +163,51 @@ fun CatchesList(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             item {
-                FishSearchBar(
-                    modifier =
-                        Modifier.padding(horizontal = MaterialTheme.spacing.medium)
-                            .padding(top = MaterialTheme.spacing.small),
-                    query = query,
-                    onQueryChange = onQueryChange,
-                    onSort = onSort,
-                    onFilter = onFilter,
-                    isFilterActive = isFilterActive,
-                )
-            }
-            if (sessionRows.isNotEmpty()) {
-                item { Spacer(Modifier.height(12.dp)) }
-                items(count = sessionRows.size, key = { "s${sessionRows[it].id}" }) { i ->
-                    com.toutie.fishing.feature.session.SessionCatchItem(
-                        sessionRows[i],
-                        Modifier.padding(horizontal = MaterialTheme.spacing.medium).padding(bottom = 8.dp),
-                        onClick = { editingId = sessionRows[i].id },
+                Column(Modifier.padding(horizontal = 13.dp).padding(top = 8.dp)) {
+                    PrisesSearchBar(
+                        query = query,
+                        onQueryChange = onQueryChange,
+                        filtersOpen = filtersOpen,
+                        onToggleFilters = { filtersOpen = !filtersOpen },
+                        ascending = ascending,
+                        onToggleSort = { ascending = !ascending },
                     )
+                    if (filtersOpen) {
+                        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            PrisesSelect(listOf("Toutes les prises", "Gardées", "Relâchées"), statusIdx, { statusIdx = it }, Modifier.weight(1f))
+                            PrisesSelect(listOf("Toutes les photos", "Avec photo", "Sans photo"), photoIdx, { photoIdx = it }, Modifier.weight(1f))
+                        }
+                        if (lureNames.isNotEmpty()) {
+                            PrisesSelect(listOf("Tous les leurres") + lureNames, lureIdx.coerceAtMost(lureNames.size), { lureIdx = it }, Modifier.fillMaxWidth().padding(top = 8.dp))
+                        }
+                    }
                 }
             }
-            if (!isLoading && !logbooks.isNullOrEmpty()) {
-                item {
-                    Spacer(
-                        modifier =
-                            Modifier.height(
-                                MaterialTheme.spacing.extraSmall + MaterialTheme.spacing.small
-                            )
+            var lastDay = ""
+            shownRows.forEachIndexed { _, r ->
+                val day = dayFmt.format(java.util.Date(r.at))
+                if (day != lastDay) {
+                    lastDay = day
+                    val n = shownRows.count { dayFmt.format(java.util.Date(it.at)) == day }
+                    item(key = "d$day") { PrisesDayHeader(day, n, Modifier.padding(horizontal = 13.dp)) }
+                }
+                item(key = "s${r.id}") {
+                    PrisesCard(
+                        c = r,
+                        expanded = openId == r.id,
+                        onToggle = { openId = if (openId == r.id) null else r.id },
+                        onPickPhoto = { pickFor = r.id; picker.launch("image/*") },
+                        onRemovePhoto = { catchesVm.setPhoto(r.id, ""); openId = r.id },
+                        onEdit = { if (r.id < 0) onItemClick(logById[r.id]) else editingId = r.id },
+                        modifier = Modifier.padding(horizontal = 13.dp),
                     )
                 }
-                items(count = logbooks.size, key = { index -> logbooks[index]?.id!! }) { index ->
-                    CatchesListItem(
-                        logbook = logbooks[index],
-                        modifier =
-                            Modifier.animateItemPlacement()
-                                .padding(horizontal = MaterialTheme.spacing.medium),
-                        onItemClick = onItemClick,
-                        onMoreClick = onMoreClick,
-                    )
-                    Spacer(
-                        modifier =
-                            Modifier.height(
-                                MaterialTheme.spacing.extraSmall + MaterialTheme.spacing.small
-                            )
-                    )
-                }
+            }
+            if (shownRows.isEmpty() && allRows.isNotEmpty()) {
+                item { Text("Aucune prise trouvée", color = Color(0xFFCCCCCC), modifier = Modifier.padding(vertical = 26.dp)) }
+            }
+            if (false) {
+                item {}
             }
         }
     }

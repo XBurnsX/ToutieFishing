@@ -97,6 +97,12 @@ data class SessionEntity(
     val startScore: Int? = null,
     /** Points par facteur au départ: lumière,vent,pluie,pression,eau. */
     @androidx.room.ColumnInfo(defaultValue = "") val startScoreParts: String = "",
+    /** Courant et clarté choisis par le pêcheur avant de partir ("" = il n'a rien changé: on prend la fiche du spot). */
+    @androidx.room.ColumnInfo(defaultValue = "") val chosenCurrent: String = "",
+    @androidx.room.ColumnInfo(defaultValue = "") val chosenClarity: String = "",
+    /** Courant et clarté observés par le pêcheur PENDANT la session ("" = pas corrigés). */
+    @androidx.room.ColumnInfo(defaultValue = "") val obsCurrent: String = "",
+    @androidx.room.ColumnInfo(defaultValue = "") val obsClarity: String = "",
 )
 
 @Entity(tableName = "session_catches")
@@ -118,6 +124,13 @@ data class SessionCatchEntity(
     val tempC: Double? = null,
     val windKmh: Double? = null,
     val pressureHpa: Double? = null,
+    /** Chemin de la photo de la prise (vide = pas de photo). */
+    @androidx.room.ColumnInfo(defaultValue = "") val photo: String = "",
+    /** Prise de quelqu'un d'autre (ex.: mon père): épingle mauve sur la carte seulement, jamais dans les statistiques. */
+    @androidx.room.ColumnInfo(defaultValue = "0") val byOther: Boolean = false,
+    @androidx.room.ColumnInfo(defaultValue = "") val otherName: String = "",
+    /** Leurre approximatif de l'autre pêcheur (ex.: wobbler blanc et rouge). */
+    @androidx.room.ColumnInfo(defaultValue = "") val otherLure: String = "",
 )
 
 /** Un leurre perdu en pêche: quand, pendant quelle sortie et à quel spot. */

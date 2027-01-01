@@ -45,10 +45,11 @@ constructor(
         }
 
     /** Garde les photos dans l'app (pas dans la galerie) et supprime les fichiers temporaires. */
-    private fun persistPhotos(uris: List<String>): List<String> =
+    private fun persistPhotos(uris: List<String>): List<Pair<String, String>> =
         uris.mapNotNull { s ->
             val uri = Uri.parse(s)
             val file = if (uri.scheme == "file") uri.path?.let { File(it) } else null
+            val saved: String? =
             if (file != null && file.parentFile?.absolutePath == dir.absolutePath) {
                 file.absolutePath
             } else {
@@ -59,6 +60,7 @@ constructor(
                     out.absolutePath
                 }
             }
+            saved?.let { s to it }
         }
 
     fun save(
@@ -77,7 +79,8 @@ constructor(
         onDone: () -> Unit,
     ) {
         viewModelScope.launch {
-            val paths = withContext(Dispatchers.IO) { persistPhotos(photoUris) }
+            val saved = withContext(Dispatchers.IO) { persistPhotos(photoUris) }
+            val paths = saved.map { it.second }
             existing?.photos?.split("|")?.filter { it.isNotBlank() && it !in paths }?.forEach {
                 runCatching { File(it).delete() }
             }
@@ -99,13 +102,18 @@ constructor(
                     current = current,
                     clarity = clarity,
                     photos = paths.joinToString("|"),
-                    analysis = analysis,
+                    analysis = bindZonesToPhotos(analysis, saved.toMap(), paths.toSet()),
                     width = width.trim(),
                     structure = structure.trim(),
                 )
             if (existing == null) dao.insert(spot) else dao.update(spot)
             onDone()
         }
+    }
+
+    /** Déplace un spot (appui long puis glisser sur la carte). Rien d'autre sur sa fiche ne change. */
+    fun move(spot: SpotEntity, lat: Double, lng: Double) {
+        viewModelScope.launch { dao.update(spot.copy(lat = lat, lng = lng)) }
     }
 
     fun delete(spot: SpotEntity) {

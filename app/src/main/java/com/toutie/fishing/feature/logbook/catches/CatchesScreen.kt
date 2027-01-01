@@ -42,6 +42,7 @@ fun CatchesScreen(
     snackbarHostState: SnackbarHostState,
     listState: LazyListState,
     onNavigateToDetail: (ToDetailState) -> Unit,
+    onCountChange: (Int) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
 
@@ -108,7 +109,8 @@ fun CatchesScreen(
         isLoading = isLoading,
         query = searchQuery,
         logbooks = logbooks,
-        sessionRows = sessionRows,
+        sessionRows = sessionRowsAll,
+        onCountChange = onCountChange,
         listState = listState,
         onEvent = { event ->
             when (event) {
@@ -201,6 +203,7 @@ fun CatchesContent(
     query: String,
     logbooks: List<Logbook?>?,
     sessionRows: List<com.toutie.fishing.feature.session.CatchRow> = emptyList(),
+    onCountChange: (Int) -> Unit = {},
     listState: LazyListState,
     onEvent: (CatchesEvent) -> Unit,
     onItemClick: (logbook: Logbook?) -> Unit,
@@ -274,6 +277,7 @@ fun CatchesContent(
         onItemClick = onItemClick,
         onMoreClick = { onEvent(CatchesEvent.MoreOption(it!!)) },
         sessionRows = sessionRows,
+        onCountChange = onCountChange,
     )
 }
 

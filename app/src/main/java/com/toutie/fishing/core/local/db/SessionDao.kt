@@ -17,11 +17,16 @@ interface SessionDao {
 
     @Update suspend fun update(item: SessionEntity)
 
-    @Query("SELECT * FROM session_catches WHERE sessionId = :id ORDER BY at ASC")
+    @Query("SELECT * FROM session_catches WHERE sessionId = :id AND byOther = 0 ORDER BY at ASC")
     fun observeCatches(id: Long): Flow<List<SessionCatchEntity>>
 
-    @Query("SELECT * FROM session_catches ORDER BY at DESC")
+    /** Mes prises seulement: celles des autres pêcheurs ne comptent dans aucune statistique. */
+    @Query("SELECT * FROM session_catches WHERE byOther = 0 ORDER BY at DESC")
     fun observeAllCatches(): Flow<List<SessionCatchEntity>>
+
+    /** Prises d'un autre pêcheur: épingles mauves sur la carte, rien d'autre. */
+    @Query("SELECT * FROM session_catches WHERE byOther = 1 ORDER BY at DESC")
+    fun observeOtherCatches(): Flow<List<SessionCatchEntity>>
 
     @Query("SELECT * FROM session_lure_uses ORDER BY startedAt ASC")
     fun observeAllUses(): Flow<List<SessionLureUseEntity>>

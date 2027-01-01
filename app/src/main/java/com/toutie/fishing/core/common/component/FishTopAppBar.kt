@@ -9,7 +9,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,6 +45,8 @@ fun FishTopAppBar(
     onActionClick: (() -> Unit)?,
     scrollBehavior: TopAppBarScrollBehavior,
     containerColor: Color? = null,
+    trailingText: String? = null,
+    trailingPin: Boolean = false,
 ) {
     TopAppBar(
         modifier = Modifier.fillMaxWidth().animateContentSize(),
@@ -84,6 +89,15 @@ fun FishTopAppBar(
             }
         },
         actions = {
+            if (trailingText != null) {
+                androidx.compose.foundation.layout.Row(
+                    modifier = Modifier.padding(end = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (trailingPin) Icon(Icons.Filled.LocationOn, null, Modifier.size(15.dp), tint = Color(0xFFDEDEDE))
+                    Text(trailingText, fontSize = 13.sp, color = if (trailingPin) Color(0xFFDEDEDE) else Color(0xFFBABABA), modifier = Modifier.padding(start = if (trailingPin) 4.dp else 0.dp), maxLines = 1)
+                }
+            }
             Box(contentAlignment = Alignment.CenterEnd) {
                 AnimatedTrailingIcon(visible = onActionClick != null) {
                     IconButton(onClick = onActionClick ?: {}) {

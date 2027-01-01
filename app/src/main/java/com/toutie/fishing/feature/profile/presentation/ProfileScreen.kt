@@ -200,56 +200,10 @@ fun ProfileContent(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.Start,
-        ) {
-            val toastContext = LocalContext.current
-            val soon = {
-                android.widget.Toast.makeText(toastContext, "Bientôt disponible", android.widget.Toast.LENGTH_SHORT).show()
-            }
-            Text(
-                text = "Mon profil",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(start = 24.dp, top = 24.dp, bottom = 12.dp),
-            )
-            HorizontalDivider(
-                modifier = Modifier.padding(horizontal = 24.dp),
-                thickness = 2.dp,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Spacer(Modifier.height(12.dp))
-            ProfileMenuRow(Icons.Filled.BarChart, "Mes statistiques", onStatsClick)
-            ProfileMenuRow(Icons.Filled.Phishing, "Mon équipement", onEquipmentClick)
-            ProfileMenuRow(Icons.Filled.LocationOn, "Mes spots", onSpotsClick)
-            ProfileMenuRow(Icons.Filled.Save, "Sauvegarde", onBackupClick)
-            Spacer(Modifier.height(24.dp))
-            ProfileMenuRow(Icons.Filled.Settings, "Paramètres", onSettingsClick)
-        }
+        ProfileBody(onEquipmentClick, onStatsClick, onSpotsClick, onBackupClick, onSettingsClick)
         if (isLoading) {
             FishFullscreenLoading()
         }
-    }
-}
-
-@Composable
-private fun ProfileMenuRow(icon: ImageVector, label: String, onClick: () -> Unit) {
-    Row(
-        modifier =
-            Modifier.fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(horizontal = 24.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.width(16.dp))
-        Text(text = label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        Icon(
-            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 

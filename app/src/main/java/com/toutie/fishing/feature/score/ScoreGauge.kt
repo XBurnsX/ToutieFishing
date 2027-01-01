@@ -79,41 +79,7 @@ fun ScoreCard(result: ScoreResult?, isLoading: Boolean, modifier: Modifier = Mod
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (expanded) {
-                val p = now.parts
-                Column(modifier = Modifier.padding(top = 12.dp)) {
-                    PartRow("Lumière", p.light, 25)
-                    PartRow("Vent / rafales", p.wind, 20)
-                    PartRow("Pluie", p.rain, 15)
-                    PartRow("Pression", p.pressure, 20)
-                    PartRow("Eau (estimée)", p.water, 20)
-                }
-                Text(
-                    "Prochaines heures",
-                    modifier = Modifier.padding(top = 12.dp),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                Row(
-                    modifier = Modifier.padding(top = 6.dp).fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                ) {
-                    result.upcoming
-                        .filterIndexed { i, _ -> i % 3 == 2 }
-                        .take(5)
-                        .forEach { h ->
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    "${h.total}",
-                                    color = ScoreBand.of(h.total).color(),
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 18.sp,
-                                )
-                                Text(
-                                    "+${result.upcoming.indexOf(h) + 1} h",
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                            }
-                        }
-                }
+                ScoreDetails(result)
             } else {
                 Text(
                     "Touche pour voir le détail",
@@ -122,6 +88,48 @@ fun ScoreCard(result: ScoreResult?, isLoading: Boolean, modifier: Modifier = Mod
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
+        }
+    }
+}
+
+/** Détail du score: les 5 composantes et les prochaines heures. */
+@Composable
+fun ScoreDetails(result: ScoreResult) {
+    val p = result.now.parts
+    Column {
+        Column(modifier = Modifier.padding(top = 12.dp)) {
+            PartRow("Lumière", p.light, 25)
+            PartRow("Vent / rafales", p.wind, 20)
+            PartRow("Pluie", p.rain, 15)
+            PartRow("Pression", p.pressure, 20)
+            PartRow("Eau (estimée)", p.water, 20)
+        }
+        Text(
+            "Prochaines heures",
+            modifier = Modifier.padding(top = 12.dp),
+            style = MaterialTheme.typography.labelLarge,
+        )
+        Row(
+            modifier = Modifier.padding(top = 6.dp).fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+        ) {
+            result.upcoming
+                .filterIndexed { i, _ -> i % 3 == 2 }
+                .take(5)
+                .forEach { h ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            "${h.total}",
+                            color = ScoreBand.of(h.total).color(),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                        )
+                        Text(
+                            "+${result.upcoming.indexOf(h) + 1} h",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
         }
     }
 }

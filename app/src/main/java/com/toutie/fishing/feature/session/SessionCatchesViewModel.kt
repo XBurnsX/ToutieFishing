@@ -29,6 +29,7 @@ data class CatchRow(
     val spotName: String,
     val lureName: String,
     val lureId: Long? = null,
+    val photo: String = "",
 )
 
 @HiltViewModel
@@ -48,9 +49,20 @@ constructor(private val sessionDao: SessionDao, equipmentDao: EquipmentDao) : Vi
         }
     }
 
+    fun setPhoto(id: Long, path: String) {
+        viewModelScope.launch {
+            val c = sessionDao.getCatch(id) ?: return@launch
+            sessionDao.updateCatch(c.copy(photo = path))
+        }
+    }
+
     fun deleteCatch(id: Long) {
         viewModelScope.launch { sessionDao.deleteCatch(id) }
     }
+
+    /** Prises d'autres pêcheurs (épingles mauves sur la carte, hors statistiques). */
+    val others: StateFlow<List<com.toutie.fishing.core.local.db.SessionCatchEntity>> =
+        sessionDao.observeOtherCatches().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val rows: StateFlow<List<CatchRow>> =
         combine(sessionDao.observeAllCatches(), sessionDao.observeAllSessions(), equipmentDao.observeAllWithArchived()) { catches, sessions, equipment ->
@@ -73,6 +85,7 @@ constructor(private val sessionDao: SessionDao, equipmentDao: EquipmentDao) : Vi
                         spotName = s?.spotName.orEmpty(),
                         lureName = c.lureId?.let { byLure[it] }?.let { lureTitle(it) }.orEmpty(),
                         lureId = c.lureId,
+                        photo = c.photo,
                     )
                 }
             }

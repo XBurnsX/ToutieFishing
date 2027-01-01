@@ -6,10 +6,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Anchor
 import androidx.compose.material.icons.filled.Phishing
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Anchor
 import androidx.compose.material.icons.outlined.Phishing
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -89,8 +91,8 @@ fun MainNavigator() {
             ),
             BottomNavigationItem(selectedIcon = null, unselectedIcon = null, text = null),
             BottomNavigationItem(
-                selectedIcon = Icons.Filled.Phishing,
-                unselectedIcon = Icons.Outlined.Phishing,
+                selectedIcon = Icons.Filled.Anchor,
+                unselectedIcon = Icons.Outlined.Anchor,
                 text = "Prises",
             ),
             BottomNavigationItem(
@@ -165,6 +167,8 @@ fun MainNavigator() {
                 navigationIcon = scaffoldViewState.navigationIcon,
                 onBackClick = scaffoldViewState.onBackClick,
                 onActionClick = scaffoldViewState.onActionClick,
+                trailingText = scaffoldViewState.topAppBarTrailingText,
+                trailingPin = scaffoldViewState.topAppBarTrailingPin,
                 scrollBehavior = scrollBehavior,
                 containerColor = null,
             )
@@ -200,15 +204,19 @@ fun MainNavigator() {
             modifier = Modifier.padding(contentPadding),
         ) {
             composable(route = Route.HomeScreen.route) {
-                LaunchedEffect(key1 = Unit) {
+                var homeCity by remember { mutableStateOf<String?>(null) }
+                LaunchedEffect(key1 = homeCity) {
                     scaffoldViewState =
                         ScaffoldViewState(
                             topAppBarTitle = "Accueil",
                             navigationIcon = R.drawable.ic_launcher_foreground,
                             onBackClick = null,
+                            topAppBarTrailingText = homeCity,
+                            topAppBarTrailingPin = true,
                         )
                 }
                 HomeScreen(
+                    onCityChange = { homeCity = it },
                     snackbarHostState = snackbarHostState,
                     onStartFishing = { activeId ->
                         navController.navigate(if (activeId != null) "activeSession/$activeId" else Route.SessionScreen.route)
@@ -219,15 +227,18 @@ fun MainNavigator() {
                 )
             }
             slideContainerAnimationComposable(route = Route.CatchesScreen.route) {
-                LaunchedEffect(key1 = Unit) {
+                var catchesCount by remember { mutableStateOf<Int?>(null) }
+                LaunchedEffect(key1 = catchesCount) {
                     scaffoldViewState =
                         ScaffoldViewState(
                             topAppBarTitle = "Prises",
                             navigationIcon = null,
                             onBackClick = null,
+                            topAppBarTrailingText = catchesCount?.let { "$it prise${if (it == 1) "" else "s"}" },
                         )
                 }
                 CatchesScreen(
+                    onCountChange = { catchesCount = it },
                     snackbarHostState = snackbarHostState,
                     listState = catchesListState,
                     onNavigateToDetail = { toDetailState ->
@@ -366,7 +377,8 @@ fun MainNavigator() {
                         )
                 }
                 com.toutie.fishing.feature.session.SessionScreen(
-                    onStarted = { id -> navController.navigate("activeSession/$id") { popUpTo(Route.SessionScreen.route) { inclusive = true } } }
+                    onStarted = { id -> navController.navigate("activeSession/$id") { popUpTo(Route.SessionScreen.route) { inclusive = true } } },
+                    onRodsClick = { navController.navigate("equipmentCategory/CANNES") },
                 )
             }
 
@@ -452,7 +464,7 @@ fun MainNavigator() {
                 LaunchedEffect(key1 = Unit) {
                     scaffoldViewState =
                         ScaffoldViewState(
-                            topAppBarTitle = "Efficacité de Sol",
+                            topAppBarTitle = "Suggestions de Toutie",
                             navigationIcon = null,
                             onBackClick = { if (navController.canGoBack) navController.navigateUp() },
                         )
@@ -464,7 +476,7 @@ fun MainNavigator() {
                 LaunchedEffect(key1 = Unit) {
                     scaffoldViewState =
                         ScaffoldViewState(
-                            topAppBarTitle = "Sauvegarde",
+                            topAppBarTitle = "Sauvegarde et restauration",
                             navigationIcon = null,
                             onBackClick = { if (navController.canGoBack) navController.navigateUp() },
                         )

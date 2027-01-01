@@ -27,6 +27,8 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -40,6 +42,10 @@ data class CatchDraft(
     val note: String,
     val lat: Double?,
     val lng: Double?,
+    val photo: String = "",
+    val byOther: Boolean = false,
+    val otherName: String = "",
+    val otherLure: String = "",
 )
 
 data class LureStat(val lure: EquipmentEntity?, val catches: Int, val millis: Long)
@@ -50,6 +56,8 @@ data class ActiveUi(
     val currentLure: EquipmentEntity? = null,
     val allLures: List<EquipmentEntity> = emptyList(),
     val suggestions: List<Pair<RankedLure, String>> = emptyList(),
+    /** Tous les leurres que l'appli peut proposer (fiche IA présente, dans la limite de la canne). */
+    val rankableIds: Set<Long> = emptySet(),
     val tooHeavyIds: Set<Long> = emptySet(),
     val uses: List<SessionLureUseEntity> = emptyList(),
     val species: List<String> = emptyList(),
@@ -60,8 +68,12 @@ data class ActiveUi(
     val rodMaxG: Double? = null,
 )
 
+data class NoBiteUi(val loading: Boolean = false, val advice: NoBiteAdvice? = null, val error: String? = null)
+
 data class AdviceUi(
     val photos: List<Uri> = emptyList(),
+    /** Photos prises avec la caméra pendant la session (les autres viennent de la galerie). */
+    val freshPhotos: Set<Uri> = emptySet(),
     val loading: Boolean = false,
     val result: CastAdvice? = null,
     val error: String? = null,
@@ -75,9 +87,10 @@ constructor(
     private val sessionDao: SessionDao,
     private val equipmentDao: EquipmentDao,
     spotDao: SpotDao,
-    holder: CurrentWeatherHolder,
+    private val holder: CurrentWeatherHolder,
     @ApplicationContext private val appContext: Context,
     private val advisor: CastAdvisor,
+    private val planner: SolPlanner,
 ) : ViewModel() {
     private val id: Long = savedStateHandle.get<String>("id")?.toLongOrNull() ?: -1L
 
@@ -122,6 +135,7 @@ constructor(
                     currentLure = lures.firstOrNull { it.id == s?.currentLureId && it.quantity > 0 },
                     allLures = lures,
                     suggestions = diversify(ranked, emptySet()),
+                    rankableIds = ranked.map { it.lure.id }.toSet(),
                     tooHeavyIds =
                         lures
                             .filter { l ->
@@ -141,10 +155,130 @@ constructor(
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ActiveUi())
 
-    private val _advice = MutableStateFlow(AdviceUi())
+    /** Leurres perdus pendant cette session. */
+    val losses: StateFlow<Int> =
+        sessionDao.observeAllLosses().map { l -> l.count { it.sessionId == id } }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    /** Plan GPT reçu à la préparation (null si Sol était hors ligne: on retombe sur les règles locales). */
+    private val _plan = MutableStateFlow<SolPlan?>(null)
+    val gptPlan: StateFlow<SolPlan?> = _plan.asStateFlow()
+
+    init {
+        // Le plan de la session est celui gardé au départ (même après avoir fermé et rouvert l'appli), jamais un plan plus récent.
+        viewModelScope.launch(Dispatchers.IO) {
+            _plan.value = planner.loadFor(id)
+            // Les tentatives « Ça ne mord pas » déjà faites reviennent aussi après une fermeture de l'appli.
+            val saved = planner.loadAttempts(id)
+            attempts = saved
+            for (i in 0 until saved.length()) {
+                val a = saved.getJSONObject(i)
+                a.optString("technique").takeIf { it.isNotBlank() }?.let { given.add(it) }
+                if (!a.isNull("zone_id")) { givenZones.add(a.getInt("zone_id")); lastZone = a.getInt("zone_id") }
+            }
+        }
+    }
+    private var attempts = org.json.JSONArray()
+
+    private val _noBite = MutableStateFlow(NoBiteUi())
+    val noBite: StateFlow<NoBiteUi> = _noBite.asStateFlow()
+    private val given = LinkedHashSet<String>()
+    private val givenZones = LinkedHashSet<Int>()
+    private var lastZone: Int? = null
+
+    fun clearNoBite() { _noBite.value = NoBiteUi() }
+
+    /**
+     * Le contexte que Sol reçoit pendant la session (même base pour « Ça ne mord pas » et « Où lancer ici »):
+     * moment, météo, conditions avec leur source, spot et zones, canne, leurres proposables, historique, état de la session.
+     * Retourne le contexte et les id de leurres que Sol a le droit de recommander.
+     */
+    private suspend fun sessionContext(u: ActiveUi, s: com.toutie.fishing.core.local.db.SessionEntity, now: Long): Pair<JSONObject, Set<Long>> {
+        val equipment = equipmentDao.observeAll().first()
+        // Sol ne reçoit que les leurres que l'appli peut proposer (fiche IA présente, dans la limite de la canne), plus celui en cours.
+        val proposable = u.rankableIds + setOfNotNull(s.currentLureId)
+        val lures = equipment.filter { it.category == EquipmentCategory.LEURRES.name && it.quantity > 0 && it.id in proposable }
+        val gear = equipment.filter { it.category == EquipmentCategory.MOULINETS.name || it.category == EquipmentCategory.FILS.name }
+        val snap = u.weather.snap()
+        val sessions = sessionDao.observeAllSessions().first().filter { it.id != s.id }
+        val uses = sessionDao.observeAllUses().first()
+        val allCatches = sessionDao.observeAllCatches().first()
+        val moment = SolMoment.moment(now, u.spot?.lat, u.spot?.lng)
+        val hist = SolHistory.byLure(sessions, uses, allCatches, equipment, u.species, u.spot?.id, s.sky.takeIf { it.isNotBlank() }, snap?.tempC, moment.optString("periode"))
+        val recent = SolHistory.recent(sessions, uses, allCatches, equipment)
+        val water = holder.lastScore?.takeIf { now - holder.lastScoreAt < 6 * 3_600_000L }?.waterTempC
+        // Les conditions choisies au départ de la session passent avant celles de la fiche du spot.
+        val conditions = SolConditions.of(s.chosenCurrent, s.chosenClarity, u.spot, s.obsCurrent, s.obsClarity)
+        val ctx = SolContextPlus.build(
+            u.spot, u.species, conditions, snap, water, u.rod, u.rodMinG, u.rodMaxG, gear, lures, u.tooHeavyIds, moment, hist, recent,
+        )
+        val currentPlan = _plan.value?.lures?.firstOrNull { it.lureId == s.currentLureId }
+        currentPlan?.zoneId?.let { givenZones.add(it) }
+        currentPlan?.let { given.add(listOf(it.technique, it.retrieve, it.speed).filter { x -> x.isNotBlank() }.joinToString(" · ")) }
+        val tried = org.json.JSONArray()
+        lureStats(u, now).forEach { st ->
+            st.lure?.let { l -> tried.put(JSONObject().put("id", l.id).put("nom", (l.brand + " " + l.name).trim()).put("temps_hh_mm_ss", com.toutie.fishing.feature.stats.hhmmss(st.millis)).put("prises", st.catches)) }
+        }
+        // La zone « en cours » est celle du leurre réellement utilisé: une zone seulement recommandée mais pas adoptée ne compte pas.
+        val lastForCurrent = (attempts.length() - 1 downTo 0).map { attempts.getJSONObject(it) }.firstOrNull { it.optLong("leurre_id") == s.currentLureId }
+        val zoneInUse = lastForCurrent?.takeIf { !it.isNull("zone_id") }?.getInt("zone_id") ?: currentPlan?.zoneId
+        val state = JSONObject()
+            .put("temps_de_peche_ecoule_hh_mm_ss", com.toutie.fishing.feature.stats.hhmmss(fishingMillis(s, now)))
+            .put("leurre_en_cours_id", s.currentLureId)
+            .put("zone_en_cours_id", zoneInUse ?: org.json.JSONObject.NULL)
+            .put("zones_deja_recommandees", org.json.JSONArray(givenZones.toList()))
+            .put("leurres_deja_essayes", tried)
+            .put("techniques_deja_recommandees", org.json.JSONArray(given.toList()))
+            .put("prises_de_la_session", org.json.JSONArray(u.catches.map { JSONObject().put("espece", it.species).put("leurre_id", it.lureId).put("endroit", it.place) }))
+        // Le plan A/B/C reçu au départ, la météo de départ et les tentatives déjà faites.
+        _plan.value?.let { pl ->
+            val init = org.json.JSONObject()
+            pl.choices.forEach { (k, lid) ->
+                pl.lures.firstOrNull { it.lureId == lid }?.let { l ->
+                    init.put(k, JSONObject().put("leurre_id", lid).put("objectif", l.goal).put("technique", l.technique).put("zone_id", l.zoneId ?: org.json.JSONObject.NULL))
+                }
+            }
+            state.put("plan_initial_A_B_C", init)
+        }
+        state.put(
+            "meteo_au_depart",
+            JSONObject().put("ciel", s.sky).put("temperature_air_c", s.tempC ?: org.json.JSONObject.NULL).put("vent_kmh", s.windKmh ?: org.json.JSONObject.NULL).put("pression_hpa", s.pressureHpa ?: org.json.JSONObject.NULL),
+        )
+        state.put("tentatives_precedentes", attempts)
+        val atStart = SolConditions.of(s.chosenCurrent, s.chosenClarity, u.spot)
+        state.put("conditions_au_depart", JSONObject().put("courant", atStart.current.value ?: "non précisé").put("clarte_eau", atStart.clarity.value ?: "non précisée"))
+        ctx.put("etat_session", state)
+        return ctx to (lures.map { it.id }.toSet() - u.tooHeavyIds)
+    }
+
+    /** « Ça ne mord pas »: Sol reçoit le temps écoulé, les leurres essayés, les prises et les techniques déjà données, sans nouvelle photo. */
+    fun askNoBite() {
+        if (_noBite.value.loading) return
+        val u = ui.value
+        val s = u.session ?: return
+        _noBite.value = NoBiteUi(loading = true)
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            val (ctx, validIds) = sessionContext(u, s, now)
+            planner.noBite(ctx, validIds)
+                .onSuccess { a ->
+                    given.add(listOf(a.plan.technique, a.plan.retrieve, a.plan.speed).filter { x -> x.isNotBlank() }.joinToString(" · "))
+                    a.plan.zoneId?.let { z -> givenZones.add(z); lastZone = z }
+                    attempts.put(
+                        JSONObject().put("apres_temps_de_peche_hh_mm_ss", com.toutie.fishing.feature.stats.hhmmss(fishingMillis(s, now))).put("leurre_id", a.plan.lureId).put("technique", a.plan.technique)
+                            .put("zone_id", a.plan.zoneId ?: org.json.JSONObject.NULL).put("diagnostic", a.diagnostic).put("changement_de_zone", a.switchZone),
+                    )
+                    planner.saveAttempts(id, attempts)
+                    _noBite.value = NoBiteUi(advice = a)
+                }
+                .onFailure { e -> _noBite.value = NoBiteUi(error = e.message ?: "Erreur") }
+        }
+    }
+
+    private val _advice = MutableStateFlow(AdviceUi(photos = if (com.toutie.fishing.BuildConfig.DEBUG) advisor.debugPhotos else emptyList()))
     val advice: StateFlow<AdviceUi> = _advice.asStateFlow()
 
-    fun addPhoto(uri: Uri) = _advice.update { if (it.photos.size >= 3) it else it.copy(photos = it.photos + uri, result = null, error = null) }
+    fun addPhoto(uri: Uri, fromCamera: Boolean = false) =
+        _advice.update { if (it.photos.size >= 3) it else it.copy(photos = it.photos + uri, freshPhotos = if (fromCamera) it.freshPhotos + uri else it.freshPhotos, result = null, error = null) }
 
     fun removePhoto(uri: Uri) = _advice.update { it.copy(photos = it.photos - uri, result = null, error = null) }
 
@@ -162,56 +296,12 @@ constructor(
                 _advice.update { it.copy(loading = false, error = "Impossible de lire les photos") }
                 return@launch
             }
-            val ctx = org.json.JSONObject()
-            u.spot?.let { sp ->
-                ctx.put(
-                    "fiche_du_spot",
-                    org.json.JSONObject()
-                        .put("nom", sp.name)
-                        .put("type", sp.waterType)
-                        .put("largeur", sp.width)
-                        .put("courant", sp.current)
-                        .put("clarte", sp.clarity)
-                        .put("structure", sp.structure)
-                        .put("especes", sp.species),
-                )
-            }
-            ctx.put("especes_visees", org.json.JSONArray(u.species))
-            u.weather?.current?.let { c ->
-                ctx.put(
-                    "meteo",
-                    org.json.JSONObject()
-                        .put("temperature_c", c.temperature2m)
-                        .put("ciel", c.weatherCode?.description)
-                        .put("vent_kmh", c.windSpeed10m)
-                        .put("pression_hpa", c.pressureMsl),
-                )
-            }
-            u.rod?.let { r ->
-                val co = org.json.JSONObject().put("nom", r.name).put("caracteristiques", runCatching { org.json.JSONObject(r.specs) }.getOrNull() ?: org.json.JSONObject())
-                u.rodMinG?.let { co.put("poids_leurre_min_g", it) }
-                u.rodMaxG?.let { co.put("poids_leurre_max_g", it) }
-                ctx.put("canne", co)
-            }
-            u.currentLure?.let { ctx.put("leurre_en_cours_id", it.id) }
-            val lures = org.json.JSONArray()
-            u.allLures.filter { it.quantity > 0 }.forEach { l ->
-                val o = org.json.JSONObject().put("quantite_en_stock", l.quantity).put("id", l.id).put("type", l.subcategory).put("marque", l.brand).put("nom", l.name)
-                if (l.color.isNotBlank()) o.put("couleur", l.color)
-                l.weightG?.let { o.put("poids_g", it) }
-                runCatching { org.json.JSONObject(l.specs) }.getOrNull()?.takeIf { it.length() > 0 }?.let { o.put("caracteristiques", it) }
-                runCatching { org.json.JSONObject(l.advice) }.getOrNull()?.takeIf { it.length() > 0 }?.let { o.put("conseils_ia", it) }
-                if (l.id in u.tooHeavyIds) o.put("hors_limites_canne", true)
-                lures.put(o)
-            }
-            ctx.put("leurres_du_coffre", lures)
-            val prises = org.json.JSONArray()
-            u.catches.forEach { c ->
-                prises.put(org.json.JSONObject().put("espece", c.species).put("leurre_id", c.lureId).put("endroit", c.place))
-            }
-            ctx.put("prises_de_la_session", prises)
+            val sess = u.session
+            if (sess == null) { _advice.update { it.copy(loading = false, error = "Aucune session en cours") }; return@launch }
+            val (ctx, validIds) = sessionContext(u, sess, System.currentTimeMillis())
+            if (com.toutie.fishing.BuildConfig.DEBUG) runCatching { java.io.File(appContext.filesDir, "test-v2/plan/last_cast_ctx.json").writeText(ctx.toString()) }
             advisor
-                .advise(bitmaps, ctx, u.allLures.filter { it.id !in u.tooHeavyIds && it.quantity > 0 }.map { it.id }.toSet())
+                .advise(bitmaps, ctx, validIds, a.photos.map { it in a.freshPhotos })
                 .onSuccess { r -> _advice.update { it.copy(loading = false, result = r) } }
                 .onFailure { e -> _advice.update { it.copy(loading = false, error = e.message ?: "Erreur") } }
         }
@@ -226,7 +316,7 @@ constructor(
                     sessionId = id,
                     at = System.currentTimeMillis(),
                     species = d.species,
-                    lureId = s.currentLureId,
+                    lureId = if (d.byOther) null else s.currentLureId,
                     lengthCm = d.lengthCm,
                     weightLb = d.weightLb,
                     released = d.released,
@@ -234,6 +324,10 @@ constructor(
                     note = d.note,
                     lat = d.lat,
                     lng = d.lng,
+                    photo = d.photo,
+                    byOther = d.byOther,
+                    otherName = d.otherName,
+                    otherLure = d.otherLure,
                     sky = skyCategory(w?.weatherCode),
                     tempC = w?.temperature2m,
                     windKmh = w?.windSpeed10m,
@@ -273,6 +367,12 @@ constructor(
             if (left == 0) ui.value.session?.let { sessionDao.update(it.copy(currentLureId = null)) }
             onDone(left)
         }
+    }
+
+    /** Le pêcheur corrige le courant ou la clarté qu'il observe maintenant (null = effacer la correction). */
+    fun setObserved(current: String?, clarity: String?) {
+        val s = ui.value.session ?: return
+        viewModelScope.launch { sessionDao.update(s.copy(obsCurrent = current.orEmpty(), obsClarity = clarity.orEmpty())) }
     }
 
     fun changeLure(lureId: Long) {

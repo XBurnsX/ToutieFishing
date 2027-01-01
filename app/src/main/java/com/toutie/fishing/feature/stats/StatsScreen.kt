@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +21,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -38,6 +41,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -49,10 +55,13 @@ import coil.compose.AsyncImage
 import java.io.File
 import java.util.Locale
 
+private val LucideFishIcon get() = com.toutie.fishing.feature.home.presentation.component.LucideFish
 private val Red = Color(0xFFE53935)
 private val Green = Color(0xFF3DDC84)
-private val CardBg = Color(0xFF16171C)
-private val Edge = Color(0xFF2A2C33)
+private val CardBg = Color(0xFF171719)
+private val Edge = Color(0xFF303033)
+private val Accent = Color(0xFFFF6560)
+private val Mut = Color(0xFFBCBCC2)
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -62,33 +71,35 @@ fun StatsScreen(viewModel: StatsViewModel = hiltViewModel()) {
     val data by viewModel.data.collectAsState()
     val sol by viewModel.sol.collectAsState()
     val d = data
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val muted = Mut
+    var tab by rememberSaveable { mutableStateOf(0) }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatsPeriod.entries.forEach { p ->
-                FilterChip(selected = p == period, onClick = { viewModel.setPeriod(p) }, label = { Text(p.label) })
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 15.dp, vertical = 4.dp)) {
+        val periods = StatsPeriod.entries
+        val speciesOptions = listOf("Toutes les espèces") + (d?.speciesAvailable ?: emptyList())
+        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            com.toutie.fishing.feature.logbook.catches.component.PrisesSelect(
+                periods.map { periodText(it) }, periods.indexOf(period).coerceAtLeast(0), { viewModel.setPeriod(periods[it]) }, Modifier.weight(1f),
+            )
+            com.toutie.fishing.feature.logbook.catches.component.PrisesSelect(
+                speciesOptions, speciesOptions.indexOf(species ?: "Toutes les espèces").coerceAtLeast(0),
+                { viewModel.setSpecies(if (it == 0) null else speciesOptions[it]) }, Modifier.weight(1f),
+            )
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 7.dp, bottom = 16.dp).drawBehind {
+            drawLine(Edge, androidx.compose.ui.geometry.Offset(0f, size.height), androidx.compose.ui.geometry.Offset(size.width, size.height), 1.dp.toPx())
+        }) {
+            listOf("Bilan", "Horaires", "Leurres", "Conditions").forEachIndexed { i, t ->
+                val on = tab == i
+                Text(
+                    t, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                    color = if (on) Accent else Color(0xFFB9B9BF), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.weight(1f).clickable { tab = i }.padding(top = 13.dp, bottom = 11.dp).drawBehind {
+                        if (on) drawLine(Color(0xFFF33B35), androidx.compose.ui.geometry.Offset(0f, size.height + 11.dp.toPx()), androidx.compose.ui.geometry.Offset(size.width, size.height + 11.dp.toPx()), 3.dp.toPx())
+                    },
+                )
             }
         }
-        Spacer(Modifier.height(10.dp))
-        var open by remember { mutableStateOf(false) }
-        Box {
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).border(1.dp, Edge, RoundedCornerShape(24.dp))
-                    .clickable { open = true }.padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(species ?: "Toutes les espèces", Modifier.weight(1f))
-                Icon(Icons.Filled.ExpandMore, null)
-            }
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                DropdownMenuItem(text = { Text("Toutes les espèces") }, onClick = { viewModel.setSpecies(null); open = false })
-                (d?.speciesAvailable ?: emptyList()).forEach { s ->
-                    DropdownMenuItem(text = { Text(s) }, onClick = { viewModel.setSpecies(s); open = false })
-                }
-            }
-        }
-        Spacer(Modifier.height(12.dp))
 
         if (d == null || d.outings == 0) {
             Text(
@@ -99,353 +110,296 @@ fun StatsScreen(viewModel: StatsViewModel = hiltViewModel()) {
             return@Column
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Kpi("${d.fish}", "Poissons capturés", Modifier.weight(1f))
-            Kpi("${d.outings}", "Sorties de pêche", Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Kpi(fmtDuration(d.millis), "Temps de pêche", Modifier.weight(1f))
-            Kpi("${d.outingsWithCatch}", "Sorties avec prises", Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(6.dp))
-        val extra =
-            listOfNotNull(
-                "Sortie moyenne ${fmtDuration(d.avgSessionMs)}",
-                "${d.outings - d.outingsWithCatch} sortie(s) sans prise",
-                d.avgCm?.let { "Longueur moyenne ${com.toutie.fishing.core.Units.fmtIn(it)}" },
-                d.avgLb?.let { String.format(Locale.FRENCH, "Poids moyen %.1f lb", it) },
-            )
-        Text(extra.joinToString(" · "), fontSize = 12.sp, color = muted)
-
-        if (d.months.isNotEmpty()) {
-            Title("Prises par mois")
-            Bars(d.months.map { it.first to it.second.toDouble() }, highlightTop = false)
+        when (tab) {
+            0 -> BilanTab(d, periodRange(period))
+            1 -> HorairesTab(d)
+            2 -> LeursTab(d)
+            else -> ConditionsTab(d)
         }
 
-        if (d.records.isNotEmpty()) {
-            Title("Mes records")
-            d.records.forEach { r ->
-                Row(
-                    Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(14.dp)).background(CardBg).padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Filled.EmojiEvents, null, tint = Color(0xFFFFC107), modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(r.species, fontWeight = FontWeight.Bold)
-                        Text("${r.count} prise(s)", fontSize = 12.sp, color = muted)
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(r.maxCm?.let { com.toutie.fishing.core.Units.fmtIn(it) } ?: "—", fontWeight = FontWeight.Bold)
-                        Text(r.maxLb?.let { "${trim(it)} lb" } ?: "—", fontSize = 12.sp, color = muted)
-                    }
-                }
+        SolButton(sol, viewModel::analyze)
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+private fun rateShort(r: Double?): String = r?.let { String.format(Locale.FRENCH, "%.1f/h", it) } ?: "—"
+
+private fun plural(n: Int, one: String, many: String) = "$n ${if (n > 1) many else one}"
+
+@Composable
+private fun BilanTab(d: StatsData, periodLabel: String) {
+    val ratio = if (d.outings > 0) d.outingsWithCatch.toFloat() / d.outings else 0f
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(Brush.linearGradient(listOf(Color(0xFF291214), CardBg), start = androidx.compose.ui.geometry.Offset(0f, 0f), end = androidx.compose.ui.geometry.Offset(900f, 300f))).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(100.dp), contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                val w = 11.dp.toPx()
+                val inset = w / 2
+                val sz = androidx.compose.ui.geometry.Size(size.width - w, size.height - w)
+                drawArc(Color(0xFF403034), 0f, 360f, false, androidx.compose.ui.geometry.Offset(inset, inset), sz, style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+                drawArc(Color(0xFFFF4A43), -90f, 360f * ratio, false, androidx.compose.ui.geometry.Offset(inset, inset), sz, style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("${Math.round(ratio * 100)} %", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("Réussite", fontSize = 11.sp, color = Mut)
             }
         }
+        Spacer(Modifier.width(18.dp))
+        Column {
+            Text(periodLabel, fontSize = 12.sp, color = Mut)
+            Text("${plural(d.outingsWithCatch, "sortie", "sorties")} sur ${d.outings} avec prise", fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 3.dp))
+            Text("${plural(d.harvest.kept, "gardée", "gardées")} · ${plural(d.release.released, "relâchée", "relâchées")}", fontSize = 12.sp, color = Mut)
+        }
+    }
+    Spacer(Modifier.height(10.dp))
+    val perHour = if (d.millis > 0) d.fish * 3_600_000.0 / d.millis else null
+    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        Kpi(LucideFishIcon, "${d.fish}", "Prises", Modifier.weight(1f))
+        Kpi(Icons.Outlined.Schedule, fmtDuration(d.millis), "Temps pêché", Modifier.weight(1f))
+        Kpi(Icons.Outlined.Speed, perHour?.let { String.format(Locale.FRENCH, "%.1f", it) } ?: "–", "Prises/h", Modifier.weight(1f))
+    }
 
-        if (d.lures.isNotEmpty()) {
-            Title("Mes leurres")
-            Text("Classés par prises par heure d'usage. Moins de 15 min d'usage: pas de taux.", fontSize = 12.sp, color = muted)
-            Spacer(Modifier.height(8.dp))
-            d.lures.forEach { l ->
-                Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).background(Color.White)) {
-                        l.photoPath?.let { AsyncImage(File(it), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(l.title, fontWeight = FontWeight.Bold)
-                        Text(listOf(l.sub, "${l.catches} prise(s)", fmtDuration(l.millis)).filter { it.isNotBlank() }.joinToString(" · "), fontSize = 12.sp, color = muted)
-                        Text(fmtRate(l.perHour), fontSize = 13.sp, color = if (l.perHour != null) Green else muted)
-                    }
-                }
-            }
-        }
-
-        if (d.seasons.isNotEmpty()) {
-            Title("Saison par saison")
-            Text("Une saison va du 1er avril au 31 mars.", fontSize = 12.sp, color = muted)
-            Spacer(Modifier.height(8.dp))
-            d.seasons.forEachIndexed { i, se ->
-                val prev = d.seasons.getOrNull(i + 1)
-                Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(14.dp)).background(CardBg).padding(14.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Saison ${se.year}", fontWeight = FontWeight.Bold)
-                        Text(fmtRate(se.perHour), color = if (se.perHour != null) Green else muted)
-                    }
-                    Text(
-                        "${se.outings} sortie(s) · ${se.catches} prise(s) · ${fmtDuration(se.millis)}",
-                        fontSize = 12.sp, color = muted,
-                    )
-                    Text(
-                        "Gardés: ${se.kept}" + if (se.keptLb > 0) " · ${trim(se.keptLb)} lb" else "",
-                        fontSize = 12.sp, color = muted,
-                    )
-                    if (prev != null && se.perHour != null && prev.perHour != null) {
-                        val diff = se.perHour!! - prev.perHour!!
-                        Text(
-                            "Par rapport à ${prev.year}: ${if (diff >= 0) "+" else "−"}${trim(kotlin.math.abs(diff))} prises/h",
-                            fontSize = 12.sp, color = if (diff >= 0) Green else muted,
-                        )
-                    } else if (prev != null) {
-                        Text("Par rapport à ${prev.year}: données insuffisantes", fontSize = 12.sp, color = muted)
-                    }
-                }
-            }
-        }
-
-        if (d.spots.isNotEmpty()) {
-            Title("Mes spots")
-            d.spots.forEach { GroupRow(it) }
-        }
-        if (d.skies.isNotEmpty()) {
-            Title("Selon le ciel")
-            d.skies.forEach { GroupRow(it) }
-        }
-        if (d.firstCatch.waits.isNotEmpty() || d.firstCatch.noCatch > 0) {
-            val f = d.firstCatch
-            Title("Avant la première prise")
-            Text("Temps de pêche avant la première prise de chaque sortie, pauses retirées.", fontSize = 12.sp, color = muted)
-            Spacer(Modifier.height(8.dp))
-            Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(14.dp)).background(CardBg).padding(14.dp)) {
-                if (f.waits.isNotEmpty()) {
-                    Text("Habituellement: ${fmtDuration(f.medianMs!!)}", fontWeight = FontWeight.Bold)
-                    Text("Moyenne ${fmtDuration(f.avgMs!!)} · meilleure ${fmtDuration(f.bestMs!!)} · sur ${f.waits.size} sortie(s)", fontSize = 12.sp, color = muted)
-                }
-                Text(
-                    "${f.noCatch} sortie(s) sans aucune prise" + if (f.skipped > 0) " · ${f.skipped} ignorée(s) (pauses non enregistrées)" else "",
-                    fontSize = 12.sp, color = muted,
+    if (d.records.isNotEmpty()) {
+        Title("Mes records")
+        Panel {
+            d.records.forEachIndexed { i, r ->
+                Item(
+                    r.species, plural(r.count, "prise", "prises"), r.maxCm?.let { com.toutie.fishing.core.Units.fmtIn(it) } ?: "—",
+                    r.maxLb?.let { "${trim(it)} lb" } ?: "Non mesuré", first = i == 0,
+                    lead = { Icon(Icons.Filled.EmojiEvents, null, tint = Color(0xFFFFC558), modifier = Modifier.size(18.dp)) },
                 )
             }
         }
-        if (d.lossStats.total > 0 || d.lossStats.rebuy.isNotEmpty()) {
-            val ls = d.lossStats
-            Title("Pertes et rachats")
-            Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(14.dp)).background(CardBg).padding(14.dp)) {
-                if (ls.total > 0) {
-                    Text("${ls.total} leurre(s) perdu(s) sur la période", fontWeight = FontWeight.Bold)
-                    ls.bySpot.take(3).forEach { (n, k) -> Text("Spot · $n: $k perdu(s)", fontSize = 13.sp) }
-                    ls.byLure.take(3).forEach { (n, k) -> Text("Leurre · $n: $k perdu(s)", fontSize = 13.sp) }
-                } else {
-                    Text("Aucun leurre perdu sur la période", fontWeight = FontWeight.Bold)
-                }
-                if (ls.rebuy.isNotEmpty()) {
-                    Text("À envisager de racheter:", fontSize = 12.sp, color = muted, modifier = Modifier.padding(top = 8.dp))
-                    ls.rebuy.take(5).forEach { r ->
-                        Text(
-                            "${r.title} · " + (if (r.stock == 0) "plus en stock" else "il t'en reste ${r.stock}") +
-                                " · ${r.catches} prise(s)" + if (r.lostEver > 0) " · ${r.lostEver} perdu(s) en tout" else "",
-                            fontSize = 13.sp,
-                        )
-                    }
-                }
-            }
-        }
-        if (d.fails.done > 0) {
-            val f = d.fails
-            Title("Sorties sans prise")
-            Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(14.dp)).background(CardBg).padding(14.dp)) {
-                Text("${f.empty} sortie(s) sur ${f.done} sans aucune prise (${(f.empty * 100.0 / f.done).toInt()} %)", fontWeight = FontWeight.Bold)
-                if (f.worst.isNotEmpty()) {
-                    Text("Là où ça arrive le plus (2 sorties ou plus):", fontSize = 12.sp, color = muted, modifier = Modifier.padding(top = 6.dp))
-                    f.worst.forEach { (cat, g) ->
-                        Text("$cat · ${g.name}: ${g.emptyOutings} sur ${g.doneOutings} sans prise", fontSize = 13.sp)
-                    }
-                } else {
-                    Text("Pas assez de sorties pour voir un motif.", fontSize = 12.sp, color = muted, modifier = Modifier.padding(top = 6.dp))
-                }
-            }
-        }
-        if (d.combos.isNotEmpty()) {
-            Title("Canne + leurre")
-            Text("Classées par prises par heure. Moins de 15 min d'usage: pas de taux.", fontSize = 12.sp, color = muted)
-            Spacer(Modifier.height(8.dp))
-            d.combos.forEach { GroupRow(it) }
-        }
-        if (d.temps.isNotEmpty()) {
-            Title("Selon la température")
-            d.temps.forEach { GroupRow(it) }
-        }
-        if (d.winds.isNotEmpty()) {
-            Title("Selon le vent")
-            d.winds.forEach { GroupRow(it) }
-        }
-        if (d.pressures.isNotEmpty()) {
-            Title("Selon la pression")
-            d.pressures.forEach { GroupRow(it) }
-        }
-        if (d.rods.isNotEmpty()) {
-            Title("Mes cannes")
-            d.rods.forEach { GroupRow(it) }
-        }
-        if (d.fish > 0) {
-            Title("Selon l'heure")
-            var hourMode by rememberSaveable { mutableStateOf(0) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 10.dp)) {
-                FilterChip(selected = hourMode == 0, onClick = { hourMode = 0 }, label = { Text("Nombre de prises") })
-                FilterChip(selected = hourMode == 1, onClick = { hourMode = 1 }, label = { Text("Prises/h") })
-            }
-            if (hourMode == 0) {
-                Bars(d.hours.map { "${it.first}h" to it.second.toDouble() }, highlightTop = true)
-            } else {
-                // Rendement réel: prises ÷ temps réellement pêché dans la tranche (pauses retirées). Sous 15 min: pas de barre.
-                val rates = d.hourRates.associate { it.hour to it.perHour }
-                Bars(
-                    (0..22 step 2).map { h -> "${h}h" to (rates[h] ?: 0.0) },
-                    highlightTop = true,
-                    fmt = { String.format(java.util.Locale.FRENCH, "%.1f", it) },
-                )
-            }
-        }
-        if (d.fish > 0) {
-            Title("Récolte (poissons gardés)")
+    }
+
+    Spacer(Modifier.height(10.dp))
+    if (d.fish > 0) {
+        Fold("Récolte et remise à l'eau") {
             val h = d.harvest
-            Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(14.dp)).background(CardBg).padding(14.dp)) {
-                Text("${h.kept} gardé(s)", fontWeight = FontWeight.Bold)
-                Text(
-                    if (h.weighed > 0) String.format(java.util.Locale.FRENCH, "%.1f lb · %d pesé(s) sur %d", h.weightLb, h.weighed, h.kept)
-                    else "Aucun poids noté sur les poissons gardés",
-                    fontSize = 12.sp,
-                    color = muted,
-                )
-                h.perOuting?.let { Text(String.format(java.util.Locale.FRENCH, "%.1f gardé(s) par sortie", it), fontSize = 12.sp, color = muted) }
-                if (d.release.unknown > 0) Text("Les prises sans statut « gardée » cochée ne sont pas comptées.", fontSize = 12.sp, color = muted)
-            }
-            h.bySpecies.takeIf { it.size > 1 }?.forEach { sp ->
-                Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).padding(horizontal = 4.dp)) {
-                    Text(sp.name, modifier = Modifier.weight(1f))
-                    Text("${sp.kept} gardé(s)" + if (sp.weighed > 0) String.format(java.util.Locale.FRENCH, " · %.1f lb", sp.weightLb) else "", fontSize = 12.sp, color = muted)
-                }
-            }
-            if (h.bySpot.isNotEmpty()) {
-                Text("Spots les plus productifs pour la récolte", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
-                h.bySpot.take(5).forEach { sp ->
-                    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).padding(horizontal = 4.dp)) {
-                        Text(sp.name, modifier = Modifier.weight(1f))
-                        Text("${sp.kept} gardé(s)" + if (sp.weighed > 0) String.format(java.util.Locale.FRENCH, " · %.1f lb", sp.weightLb) else "", fontSize = 12.sp, color = muted)
-                    }
-                }
-            }
-            Title("Remise à l'eau")
             val r = d.release
-            Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(14.dp)).background(CardBg).padding(14.dp)) {
-                Text(r.percent?.let { "$it % remises à l'eau" } ?: "Statut non renseigné", fontWeight = FontWeight.Bold)
-                Text("${r.released} relâchée(s) · ${r.kept} gardée(s) · ${r.unknown} non renseignée(s)", fontSize = 12.sp, color = muted)
-                if (r.unknown > 0) Text("Les prises non renseignées ne comptent pas dans le pourcentage.", fontSize = 12.sp, color = muted)
-            }
-            if (d.releaseBySpecies.size > 1) {
-                d.releaseBySpecies.forEach { sp ->
-                    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).padding(horizontal = 4.dp)) {
-                        Text(sp.species, modifier = Modifier.weight(1f))
-                        Text((sp.percent?.let { "$it %" } ?: "—") + " · ${sp.released}/${sp.known}", fontSize = 12.sp, color = muted)
-                    }
-                }
+            Item(
+                "Poissons gardés", if (h.weighed > 0) plural(h.weighed, "poisson pesé", "poissons pesés") else "Poids inconnu", "${h.kept}",
+                if (h.weighed > 0) String.format(Locale.FRENCH, "%.1f lb mesurée", h.weightLb) else "", first = true,
+            )
+            val rel = d.releaseBySpecies.filter { it.released > 0 }.joinToString(", ") { "${it.released} ${it.species.lowercase()}" }
+            Item("Relâchés", rel.ifBlank { "Aucun" }, r.percent?.let { "$it %" } ?: "—")
+            if (d.avgCm != null || d.avgLb != null) {
+                Item("Mesures moyennes", "Prises mesurées", d.avgCm?.let { com.toutie.fishing.core.Units.fmtIn(it) } ?: "—", d.avgLb?.let { String.format(Locale.FRENCH, "%.1f lb", it) } ?: "")
             }
         }
-        if (d.hourRates.isNotEmpty()) {
-            Title("Détail du rendement par tranche")
-            Text(
-                "Prises par heure de pêche réelle (pauses retirées). En dessous de 15 min dans une tranche, pas de taux.",
-                fontSize = 12.sp,
-                color = muted,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
-            val best = d.hourRates.mapNotNull { r -> r.perHour?.let { r to it } }.maxByOrNull { it.second }?.first
-            d.hourRates.forEach { r ->
-                Row(
-                    Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(14.dp)).background(CardBg).padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("${r.hour} h – ${r.hour + 2} h" + if (r == best) "  ★" else "", fontWeight = FontWeight.Bold)
-                        Text("${r.catches} prise(s) · ${fmtDuration(r.millis)} de pêche", fontSize = 12.sp, color = muted)
-                    }
-                    Text(fmtRate(r.perHour), fontSize = 12.sp, color = if (r.perHour != null) Green else muted)
-                }
-            }
-            if (d.hourSessionsSkipped > 0) {
+    }
+    Fold("Détail des sorties") {
+        Item("Durée moyenne", "Pauses exclues", fmtDuration(d.avgSessionMs), first = true)
+        Item("Sans prise", "Sur ${d.outings} sorties", "${d.outings - d.outingsWithCatch}")
+        d.firstCatch.medianMs?.let { m -> Item("Première prise", "Délai médian", fmtDuration(m)) }
+        d.fails.worst.firstOrNull()?.let { (cat, g) -> Item(g.name.let { if (cat == "Ciel") "Sous ${it.lowercase()}" else it }, "Sorties sans prise", "${g.emptyOutings} sur ${g.doneOutings}") }
+    }
+    Fold("Mois et saisons") {
+        d.months.forEachIndexed { i, (m, n) ->
+            Item(m, if (d.months.size == 1) "Seul mois enregistré" else "", plural(n, "prise", "prises"), first = i == 0)
+        }
+        d.seasons.forEachIndexed { i, se ->
+            Item("Saison ${se.year}–${(se.year + 1) % 100}", "${plural(se.outings, "sortie", "sorties")} · ${fmtDuration(se.millis)}", rateShort(se.perHour), first = d.months.isEmpty() && i == 0)
+        }
+    }
+}
+
+@Composable
+private fun HorairesTab(d: StatsData) {
+    var hourMode by rememberSaveable { mutableStateOf(0) }
+    Panel {
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.padding(bottom = 10.dp)) {
+            listOf("Prises", "Prises/h").forEachIndexed { i, t ->
                 Text(
-                    "${d.hourSessionsSkipped} sortie(s) faites avant l'enregistrement des pauses ne sont pas comptées ici.",
-                    fontSize = 12.sp,
-                    color = muted,
+                    t, fontSize = 13.sp, color = if (hourMode == i) Color(0xFFFFD6D6) else Color.White,
+                    modifier = Modifier.clip(RoundedCornerShape(9.dp)).background(if (hourMode == i) Color(0xFF501E20) else Color(0xFF242426)).clickable { hourMode = i }.padding(horizontal = 12.dp, vertical = 7.dp),
                 )
             }
         }
-
-        Spacer(Modifier.height(20.dp))
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardBg).border(1.dp, Edge, RoundedCornerShape(16.dp)).padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.AutoAwesome, null, tint = Red, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Analyse de mes résultats par Sol", fontWeight = FontWeight.Bold)
-            }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "Sol lit tes vrais résultats (pas la théorie) et tient compte du nombre de sorties et du temps de pêche avant de conclure.",
-                fontSize = 12.sp,
-                color = muted,
-            )
-            Spacer(Modifier.height(10.dp))
-            Button(onClick = viewModel::analyze, enabled = !sol.loading, modifier = Modifier.fillMaxWidth()) {
-                if (sol.loading) {
-                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Sol analyse…")
-                } else {
-                    Text("Analyser mes statistiques")
-                }
-            }
-            sol.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
-            sol.result?.let { r ->
-                Spacer(Modifier.height(12.dp))
-                if (r.summary.isNotBlank()) Text(r.summary, fontSize = 14.sp)
-                r.findings.forEach { f ->
-                    Column(Modifier.padding(top = 8.dp)) {
-                        Text(f.text, fontSize = 13.sp)
-                        if (f.reliability.isNotBlank()) Text("Fiabilité: ${f.reliability}", fontSize = 11.sp, color = muted)
-                    }
-                }
-                if (r.toTry.isNotEmpty()) {
-                    Text("À essayer", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
-                    r.toTry.forEach { Text("• $it", fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp)) }
-                }
-                if (r.limits.isNotBlank()) Text(r.limits, fontSize = 12.sp, color = muted, modifier = Modifier.padding(top = 12.dp))
-                Text("Estimation de l'IA à partir de tes données, pas une certitude.", fontSize = 11.sp, color = muted, modifier = Modifier.padding(top = 8.dp))
-            }
+        if (hourMode == 0) {
+            Bars(d.hours.map { "${it.first}h" to it.second.toDouble() }, highlightTop = false)
+        } else {
+            val rates = d.hourRates.associate { it.hour to it.perHour }
+            Bars((0..22 step 2).map { h -> "${h}h" to (rates[h] ?: 0.0) }, highlightTop = false, fmt = { String.format(Locale.FRENCH, "%.1f", it) })
         }
-        Spacer(Modifier.height(32.dp))
+        Text("Heure de début · Tranches de 2 h", fontSize = 12.sp, color = Mut, modifier = Modifier.padding(top = 8.dp))
+    }
+    Title("Temps de pêche réel")
+    Panel {
+        d.hourRates.forEachIndexed { i, r ->
+            Item("${r.hour} h – ${r.hour + 2} h", "${plural(r.catches, "prise", "prises")} · ${fmtDuration(r.millis)}", rateShort(r.perHour), first = i == 0)
+        }
+    }
+    Text("Le rendement apparaît dès 15 min de pêche, pauses exclues.", fontSize = 12.sp, color = Mut, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
+}
+
+@Composable
+private fun LeursTab(d: StatsData) {
+    Title("Leurres · prises/h")
+    Panel {
+        d.lures.forEachIndexed { i, l ->
+            Item(
+                l.name.ifBlank { l.title }, listOf(l.brand, l.sub).filter { it.isNotBlank() }.joinToString(" · "),
+                rateShort(l.perHour), "${plural(l.catches, "prise", "prises")} · ${fmtDuration(l.millis)}", first = i == 0,
+                lead = l.photoPath?.let { path ->
+                    {
+                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(11.dp)).background(Color.White)) {
+                            AsyncImage(File(path), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                        }
+                    }
+                },
+            )
+        }
+    }
+    Text("— Rendement affiché dès 15 min d'utilisation", fontSize = 12.sp, color = Mut, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
+    if (d.lureSpecies.isNotEmpty()) {
+        Title("Prises par espèce")
+        Panel { d.lureSpecies.forEachIndexed { i, r -> Item(r.species, r.label, plural(r.count, "prise", "prises"), first = i == 0) } }
+    }
+    Spacer(Modifier.height(14.dp))
+    val ls = d.lossStats
+    Fold("Pertes et rachats") {
+        Item("Pertes sur la période", "Tous les leurres", "${ls.total}", first = true)
+        ls.rebuy.take(5).forEach { r -> Item(r.title, "À surveiller", if (r.stock == 0) "plus en stock" else "${r.stock} restant${if (r.stock > 1) "s" else ""}") }
+    }
+}
+
+@Composable
+private fun GroupsOf(list: List<StatGroup>) {
+    list.forEachIndexed { i, g ->
+        Item(
+            g.name, "${plural(g.outings, "sortie", "sorties")} · ${fmtDuration(g.millis)}", rateShort(g.perHour),
+            if (g.perHour == null) "Moins de 15 min" else "", first = i == 0,
+        )
+    }
+}
+
+@Composable
+private fun ConditionsTab(d: StatsData) {
+    Title("Mes spots")
+    Panel {
+        d.spots.forEachIndexed { i, g ->
+            Item(g.name, "${plural(g.catches, "prise", "prises")} · ${fmtDuration(g.millis)}", rateShort(g.perHour), if (g.perHour == null) "Moins de 15 min" else "", first = i == 0)
+        }
+    }
+    Title("Météo · prises/h")
+    Panel { GroupsOf(d.skies) }
+    Spacer(Modifier.height(10.dp))
+    Fold("Température") { GroupsOf(d.temps) }
+    Fold("Vent") { GroupsOf(d.winds) }
+    Fold("Pression") { GroupsOf(d.pressures) }
+}
+
+@Composable
+private fun SolButton(sol: SolStatsUi, onAnalyze: () -> Unit) {
+    Button(
+        onClick = onAnalyze, enabled = !sol.loading, modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFFDC302E), contentColor = Color.White),
+        shape = RoundedCornerShape(14.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 13.dp),
+    ) {
+        if (sol.loading) {
+            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
+            Spacer(Modifier.width(8.dp))
+            Text("Toutie analyse…", fontWeight = FontWeight.SemiBold)
+        } else {
+            Icon(Icons.Filled.AutoAwesome, null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Analyser avec Toutie", fontWeight = FontWeight.SemiBold)
+        }
+    }
+    sol.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.padding(12.dp, 12.dp)) }
+    sol.result?.let { r ->
+        Column(Modifier.padding(horizontal = 4.dp, vertical = 12.dp)) {
+            if (r.summary.isNotBlank()) Text(r.summary, fontSize = 13.sp, color = Color(0xFFDDDDDD))
+            r.findings.forEach { f -> Text(f.text, fontSize = 13.sp, color = Color(0xFFDDDDDD), modifier = Modifier.padding(top = 6.dp)) }
+            if (r.toTry.isNotEmpty()) r.toTry.forEach { Text("• $it", fontSize = 13.sp, color = Color(0xFFDDDDDD), modifier = Modifier.padding(top = 4.dp)) }
+            if (r.limits.isNotBlank()) Text(r.limits, fontSize = 12.sp, color = Mut, modifier = Modifier.padding(top = 8.dp))
+        }
     }
 }
 
 private fun trim(v: Double) = if (v % 1.0 == 0.0) v.toInt().toString() else String.format(Locale.FRENCH, "%.1f", v)
 
+
 @Composable
 private fun Title(t: String) {
-    Spacer(Modifier.height(20.dp))
-    Text(t, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-    Spacer(Modifier.height(8.dp))
+    Text(t, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 1.dp, top = 19.dp, bottom = 11.dp))
 }
 
 @Composable
-private fun Kpi(value: String, label: String, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(14.dp)).background(CardBg).padding(16.dp)) {
-        Text(value, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Panel(content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(CardBg).padding(14.dp), content = content)
+}
+
+@Composable
+private fun Fold(title: String, content: @Composable ColumnScope.() -> Unit) {
+    var open by rememberSaveable(title) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(17.dp)).background(CardBg).padding(14.dp)) {
+        Row(Modifier.fillMaxWidth().clickable { open = !open }, verticalAlignment = Alignment.CenterVertically) {
+            Text(title, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text("›", fontSize = 20.sp, color = Color(0xFFAAAAAA), modifier = Modifier.rotate(if (open) 90f else 0f))
+        }
+        if (open) {
+            Spacer(Modifier.height(14.dp))
+            content()
+        }
     }
 }
 
 @Composable
-private fun GroupRow(g: StatGroup) {
-    Row(
-        Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(14.dp)).background(CardBg).padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+private fun Item(
+    title: String, sub: String, right: String, rightSub: String = "", first: Boolean = false,
+    rightColor: Color = Color.White, lead: (@Composable () -> Unit)? = null,
+) {
+    if (!first) Box(Modifier.fillMaxWidth().height(1.dp).background(Edge))
+    Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (lead != null) { lead(); Spacer(Modifier.width(9.dp)) }
         Column(Modifier.weight(1f)) {
-            Text(g.name, fontWeight = FontWeight.Bold)
-            Text("${g.outings} sortie(s) · ${g.catches} prise(s) · ${fmtDuration(g.millis)}" + if (g.emptyOutings > 0) " · ${g.emptyOutings} sans prise" else "", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            if (sub.isNotBlank()) Text(sub, fontSize = 12.sp, color = Mut, modifier = Modifier.padding(top = 3.dp))
         }
-        Text(fmtRate(g.perHour), fontSize = 12.sp, color = if (g.perHour != null) Green else MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(9.dp))
+        Column(horizontalAlignment = Alignment.End) {
+            Text(right, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = rightColor)
+            if (rightSub.isNotBlank()) Text(rightSub, fontSize = 12.sp, color = Mut)
+        }
+    }
+}
+
+@Composable
+private fun GroupItem(g: StatGroup, first: Boolean) {
+    Item(
+        g.name,
+        "${g.outings} sortie(s) · ${g.catches} prise(s) · ${fmtDuration(g.millis)}" + if (g.emptyOutings > 0) " · ${g.emptyOutings} sans prise" else "",
+        fmtRate(g.perHour), first = first, rightColor = if (g.perHour != null) Green else Mut,
+    )
+}
+
+@Composable
+private fun Kpi(icon: androidx.compose.ui.graphics.vector.ImageVector, value: String, label: String, modifier: Modifier) {
+    Column(modifier.clip(RoundedCornerShape(14.dp)).background(CardBg).padding(vertical = 12.dp, horizontal = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(icon, null, tint = Color(0xFFFF625C), modifier = Modifier.size(18.dp))
+        Spacer(Modifier.height(5.dp))
+        Text(value, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        Text(label, fontSize = 12.sp, color = Mut)
+    }
+}
+
+private fun seasonShort(): String {
+    val y = java.util.Calendar.getInstance().apply { timeInMillis = seasonStart(System.currentTimeMillis()) }.get(java.util.Calendar.YEAR)
+    return "$y–${(y + 1) % 100}"
+}
+
+private fun periodText(p: StatsPeriod) = if (p == StatsPeriod.SEASON) "Saison ${seasonShort()}" else p.label
+
+private fun periodRange(p: StatsPeriod): String {
+    val y = java.util.Calendar.getInstance().apply { timeInMillis = seasonStart(System.currentTimeMillis()) }.get(java.util.Calendar.YEAR)
+    return when (p) {
+        StatsPeriod.SEASON -> "Du 1er avril $y au 31 mars ${y + 1}"
+        StatsPeriod.DAYS30 -> "Les 30 derniers jours"
+        StatsPeriod.ALL -> "Historique"
     }
 }
 
@@ -458,9 +412,9 @@ private fun Bars(items: List<Pair<String, Double>>, highlightTop: Boolean, fmt: 
                 Text(if (n > 0) fmt(n) else "", fontSize = 11.sp)
                 val h = if (n <= 0.0) 2.dp else (96.dp * (n / max).toFloat()).coerceAtLeast(6.dp)
                 val strong = !highlightTop || n * 2 >= max
-                Box(Modifier.fillMaxWidth().height(h).clip(RoundedCornerShape(6.dp)).background(if (strong) Red else Red.copy(alpha = 0.35f)))
+                Box(Modifier.fillMaxWidth().height(h).clip(RoundedCornerShape(6.dp)).background(if (strong) Color(0xFFFF514A) else Color(0xFFFF514A).copy(alpha = 0.35f)))
                 Spacer(Modifier.height(4.dp))
-                Text(label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Text(label, fontSize = 10.sp, color = Mut, maxLines = 1)
             }
         }
     }

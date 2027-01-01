@@ -15,4 +15,8 @@ import kotlinx.coroutines.flow.stateIn
 class HomeCatchesViewModel @Inject constructor(dao: SessionDao) : ViewModel() {
     val catches: StateFlow<List<SessionCatchEntity>> =
         dao.observeAllCatches().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val sessions: StateFlow<List<com.toutie.fishing.core.local.db.SessionEntity>> =
+        dao.observeAllSessions().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val losses: StateFlow<List<com.toutie.fishing.core.local.db.LureLossEntity>> =
+        dao.observeAllLosses().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 }

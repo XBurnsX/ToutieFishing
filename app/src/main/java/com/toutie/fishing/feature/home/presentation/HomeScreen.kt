@@ -1,6 +1,8 @@
 package com.toutie.fishing.feature.home.presentation
 
+import android.Manifest
 import android.app.Activity.RESULT_OK
+import android.content.pm.PackageManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
@@ -14,6 +16,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.filled.Phishing
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.verticalScroll
@@ -25,6 +29,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -34,6 +39,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.net.toUri
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -60,13 +69,17 @@ fun HomeScreen(
     snackbarHostState: SnackbarHostState,
     onNavigateToDetail: (ToDetailState) -> Unit,
     onStartFishing: (Long?) -> Unit,
+    onCityChange: (String?) -> Unit = {},
 ) {
     val state by viewModel.state.collectAsState()
     val activeSession by viewModel.activeSession.collectAsState()
     val weatherState by viewModel.weatherState.collectAsState()
     val scoreState by viewModel.scoreState.collectAsState()
     val logbooksState by viewModel.logbooksState.collectAsState()
-    val sessionCatches by androidx.hilt.navigation.compose.hiltViewModel<HomeCatchesViewModel>().catches.collectAsState()
+    val catchesVm = androidx.hilt.navigation.compose.hiltViewModel<HomeCatchesViewModel>()
+    val sessionCatches by catchesVm.catches.collectAsState()
+    val allSessions by catchesVm.sessions.collectAsState()
+    val allLosses by catchesVm.losses.collectAsState()
     val pullToRefreshState =
         com.github.fengdai.compose.pulltorefresh.rememberPullToRefreshState(
             isRefreshing = state.isLoading
@@ -109,8 +122,54 @@ fun HomeScreen(
             }
         }
 
-    LaunchedEffect(key1 = isLocationEnabled) {
-        if (!isLocationEnabled) {
+    // Permission de position (runtime Android): sans elle, ni la météo ni le score ne peuvent se calculer.
+    fun hasLocationPermission() =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    var locationPermissionGranted by rememberSaveable { mutableStateOf(hasLocationPermission()) }
+    val locationPermissionLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            locationPermissionGranted = hasLocationPermission()
+            if (locationPermissionGranted) {
+                viewModel.onEvent(HomeEvent.GetWeather)
+            } else {
+                scope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    val result =
+                        snackbarHostState.showSnackbar(
+                            message = "La position est nécessaire pour la météo et le score de pêche",
+                            actionLabel = "Réglages",
+                            duration = SnackbarDuration.Long,
+                        )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        context.startActivity(
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, ("package:" + context.packageName).toUri())
+                        )
+                    }
+                }
+            }
+        }
+    LaunchedEffect(Unit) {
+        if (!locationPermissionGranted) {
+            locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+        }
+    }
+    // Retour des réglages de l'appli après avoir accordé la permission à la main: on recharge la météo.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer =
+            LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME && !locationPermissionGranted && hasLocationPermission()) {
+                    locationPermissionGranted = true
+                    viewModel.onEvent(HomeEvent.GetWeather)
+                }
+            }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(key1 = isLocationEnabled, key2 = locationPermissionGranted) {
+        if (!isLocationEnabled && locationPermissionGranted) {
             try {
                 viewModel.onEvent(
                     HomeEvent.EnableLocationRequest(context = context) {
@@ -134,21 +193,8 @@ fun HomeScreen(
         }
     }
 
-    var isViewAllRecentCatchesSheetVisible by rememberSaveable { mutableStateOf(false) }
-    val viewAllRecentCatchesSheetState = rememberModalBottomSheetState()
-
-    if (isViewAllRecentCatchesSheetVisible) {
-        ViewAllRecentCatches(
-            onDismissRequest = { isViewAllRecentCatchesSheetVisible = false },
-            sheetState = viewAllRecentCatchesSheetState,
-            isLoading = logbooksState.isLoading,
-            onItemClick = {
-                it?.let { it1 -> onNavigateToDetail(it1.toToDetailState(isInEditMode = false)) }
-            },
-            logbooks = logbooksState.logbooks,
-            sessionCatches = sessionCatches.sortedByDescending { it.at }.take(30),
-        )
-    }
+    val city = androidx.compose.runtime.remember(weatherState.lat, weatherState.lon) { getReadableLocation(weatherState.lat, weatherState.lon, context) }
+    LaunchedEffect(city) { onCityChange(city) }
 
     FishPullToRefresh(
         state = pullToRefreshState,
@@ -158,15 +204,16 @@ fun HomeScreen(
             weatherState = weatherState,
             scoreState = scoreState,
             context = context,
-            city = getReadableLocation(weatherState.lat, weatherState.lon, context),
+            city = city,
             logbooksState = logbooksState,
             sessionCatches = sessionCatches,
+            sessions = allSessions,
+            losses = allLosses,
             onCatchClick = {
                 it?.let { logbook ->
                     onNavigateToDetail(logbook.toToDetailState(isInEditMode = false))
                 }
             },
-            onViewAllCatchesClick = { isViewAllRecentCatchesSheetVisible = true },
             hasActiveSession = activeSession != null,
             onStartFishing = { onStartFishing(activeSession?.id) },
         )
@@ -182,8 +229,9 @@ fun HomeContent(
     city: String?,
     logbooksState: LogbooksState,
     sessionCatches: List<com.toutie.fishing.core.local.db.SessionCatchEntity> = emptyList(),
+    sessions: List<com.toutie.fishing.core.local.db.SessionEntity> = emptyList(),
+    losses: List<com.toutie.fishing.core.local.db.LureLossEntity> = emptyList(),
     onCatchClick: (logbook: Logbook?) -> Unit,
-    onViewAllCatchesClick: () -> Unit,
     hasActiveSession: Boolean = false,
     onStartFishing: () -> Unit,
 ) {
@@ -194,54 +242,52 @@ fun HomeContent(
                 .padding(top = MaterialTheme.spacing.small)
                 .then(modifier)
     ) {
-        com.toutie.fishing.feature.score.ScoreCard(
-            modifier = Modifier.padding(horizontal = MaterialTheme.spacing.medium),
-            result = scoreState.result,
-            isLoading = scoreState.isLoading,
-        )
-        Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
         androidx.compose.material3.Button(
             onClick = onStartFishing,
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
             modifier =
                 Modifier.padding(horizontal = MaterialTheme.spacing.medium)
                     .fillMaxWidth()
-                    .height(64.dp),
+                    .height(56.dp),
         ) {
             androidx.compose.material3.Icon(
-                androidx.compose.material.icons.Icons.Filled.Phishing,
+                androidx.compose.material.icons.Icons.Outlined.PlayArrow,
                 contentDescription = null,
             )
-            androidx.compose.foundation.layout.Spacer(Modifier.padding(horizontal = 6.dp))
+            androidx.compose.foundation.layout.Spacer(Modifier.padding(horizontal = 5.dp))
             androidx.compose.material3.Text(
                 if (hasActiveSession) "Reprendre la session" else "Commencer à pêcher",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
             )
+            androidx.compose.foundation.layout.Spacer(Modifier.padding(horizontal = 5.dp))
+            androidx.compose.material3.Icon(
+                androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowForward,
+                contentDescription = null,
+            )
         }
-        Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
-        WeatherCard(
+        Spacer(modifier = Modifier.height(13.dp))
+        com.toutie.fishing.feature.home.presentation.component.HomePanel(
             modifier = Modifier.padding(horizontal = MaterialTheme.spacing.medium),
+            result = scoreState.result,
+            scoreLoading = scoreState.isLoading,
             weather = weatherState.weather,
-            isLoading = weatherState.isLoading,
             city = city,
         )
-        Spacer(
-            modifier = Modifier.height(MaterialTheme.spacing.medium + MaterialTheme.spacing.small)
-        )
-        HomeStats(
+        Spacer(modifier = Modifier.height(20.dp))
+        com.toutie.fishing.feature.home.presentation.component.HomeFishing(
             modifier = Modifier.padding(horizontal = MaterialTheme.spacing.medium),
             logbooks = logbooksState.logbooks,
             catches = sessionCatches,
-            isLoading = logbooksState.isLoading,
+            sessions = sessions,
+            losses = losses,
         )
-        Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
-        RecentCatches(
+        Spacer(modifier = Modifier.height(12.dp))
+        com.toutie.fishing.feature.home.presentation.component.HomeRecent(
+            modifier = Modifier.padding(horizontal = MaterialTheme.spacing.medium),
             logbooks = logbooksState.logbooks,
-            sessionCatches = sessionCatches.sortedByDescending { it.at }.take(10),
-            onViewAllClick = { onViewAllCatchesClick() },
+            catches = sessionCatches,
             onCatchClick = onCatchClick,
-            isLoading = logbooksState.isLoading,
         )
         Spacer(modifier = Modifier.height(MaterialTheme.spacing.large))
     }
@@ -259,7 +305,6 @@ private fun HomeContentPreview() {
                 city = "Tokyo",
                 context = LocalContext.current,
                 onCatchClick = {},
-                onViewAllCatchesClick = {},
                 onStartFishing = {},
                 logbooksState =
                     LogbooksState(

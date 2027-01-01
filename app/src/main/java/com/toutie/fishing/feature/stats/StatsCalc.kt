@@ -17,7 +17,25 @@ enum class StatsPeriod(val label: String) {
     ALL("Tout"),
 }
 
-data class StatLure(val title: String, val sub: String, val photoPath: String?, val catches: Int, val millis: Long) {
+data class LureSpeciesRow(val species: String, val label: String, val count: Int)
+
+/** Un leurre sur un spot: sorties où il a servi, prises et temps d'usage là. */
+data class LureSpotRow(val spot: String, val outings: Int, val catches: Int, val millis: Long)
+
+data class StatLure(
+    val title: String,
+    val sub: String,
+    val photoPath: String?,
+    val catches: Int,
+    val millis: Long,
+    val name: String = "",
+    val brand: String = "",
+    /** Nombre de sorties où ce leurre a été utilisé. */
+    val outings: Int = 0,
+    val bySpot: List<LureSpotRow> = emptyList(),
+    /** Prises de ce leurre par espèce. */
+    val bySpecies: List<Pair<String, Int>> = emptyList(),
+) {
     val perHour: Double? get() = if (millis >= MIN_MS) catches * 3_600_000.0 / millis else null
 }
 
@@ -91,6 +109,7 @@ data class StatsData(
     val harvest: HarvestStats,
     val releaseBySpecies: List<ReleaseRow>,
     val seasons: List<SeasonRow>,
+    val lureSpecies: List<LureSpeciesRow> = emptyList(),
 )
 
 /** Temps de pêche avant la première prise, pauses retirées. Les sorties sans prise sont comptées à part. */
@@ -266,16 +285,40 @@ fun computeStats(
     val combos =
         (msByCombo.keys + comboCatches.keys).mapNotNull { k ->
             val lure = lureById[k.second] ?: return@mapNotNull null
-            val rod = k.first?.let { lureById[it]?.name } ?: "Sans canne"
+            // Pas de canne enregistrée: on ne fait pas de combinaison (on ne pêche pas sans canne).
+            val rod = k.first?.let { lureById[it]?.name } ?: return@mapNotNull null
             StatGroup("$rod + ${lureTitle(lure)}", sessionsByCombo[k]?.size ?: 0, comboCatches[k] ?: 0, msByCombo[k] ?: 0L)
         }
             .sortedWith(compareByDescending<StatGroup> { it.perHour != null }.thenByDescending { it.perHour ?: 0.0 }.thenByDescending { it.catches })
 
     val lureCatches = cs.mapNotNull { it.lureId }.groupingBy { it }.eachCount()
+    // Par leurre: sorties où il a servi, et par spot ses sorties, ses prises et son temps d'usage.
+    val spotNameById = spots.associate { it.id to it.name }
+    fun spotNameOf(s: SessionEntity): String = s.spotId?.let { spotNameById[it] } ?: s.spotName.takeIf { n -> n.isNotBlank() } ?: "Sans spot"
+    val usesInScope = uses.filter { it.sessionId in byId }
+    val outingsByLure = usesInScope.groupBy { it.lureId }.mapValues { (_, l) -> l.map { it.sessionId }.distinct().size }
+    val msByLureSpot = mutableMapOf<Pair<Long, String>, Long>()
+    val outingsByLureSpot = mutableMapOf<Pair<Long, String>, MutableSet<Long>>()
+    usesInScope.groupBy { it.sessionId }.forEach { (sid, list) ->
+        val s = byId.getValue(sid)
+        val sorted = list.sortedBy { it.startedAt }
+        sorted.forEachIndexed { i, u ->
+            val end = u.endedAt ?: sorted.getOrNull(i + 1)?.startedAt ?: sessionEnd(s, now)
+            val k = u.lureId to spotNameOf(s)
+            msByLureSpot[k] = (msByLureSpot[k] ?: 0L) + (end - u.startedAt - u.pausedMs).coerceAtLeast(0)
+            outingsByLureSpot.getOrPut(k) { mutableSetOf() }.add(sid)
+        }
+    }
+    val catchesByLureSpot = cs.filter { it.lureId != null && byId[it.sessionId] != null }.groupingBy { it.lureId!! to spotNameOf(byId.getValue(it.sessionId)) }.eachCount()
     val lures =
         (msByLure.keys + lureCatches.keys).mapNotNull { id ->
             val e = lureById[id] ?: return@mapNotNull null
-            StatLure(lureTitle(e), lureSub(e), e.photoPath, lureCatches[id] ?: 0, msByLure[id] ?: 0L)
+            val spotRows =
+                (msByLureSpot.keys + catchesByLureSpot.keys).filter { it.first == id }.map { k ->
+                    LureSpotRow(k.second, outingsByLureSpot[k]?.size ?: 0, catchesByLureSpot[k] ?: 0, msByLureSpot[k] ?: 0L)
+                }.sortedByDescending { it.catches }
+            val speciesRows = cs.filter { it.lureId == id }.groupingBy { it.species }.eachCount().toList().sortedByDescending { it.second }
+            StatLure(lureTitle(e), lureSub(e), e.photoPath, lureCatches[id] ?: 0, msByLure[id] ?: 0L, e.name, e.brand, outingsByLure[id] ?: 0, spotRows, speciesRows)
         }
             .sortedWith(compareByDescending<StatLure> { it.perHour != null }.thenByDescending { it.perHour ?: 0.0 }.thenByDescending { it.catches })
 
@@ -429,6 +472,14 @@ fun computeStats(
         release = release("Toutes", cs),
         harvest = harvest,
         seasons = seasons,
+        lureSpecies =
+            cs.filter { it.lureId != null && lureById[it.lureId] != null }
+                .groupBy { it.species to it.lureId!! }
+                .map { (k, l) ->
+                    val e = lureById.getValue(k.second)
+                    LureSpeciesRow(k.first, listOf(e.name, e.color).filter { it.isNotBlank() }.joinToString(" · "), l.size)
+                }
+                .sortedWith(compareBy<LureSpeciesRow> { it.species }.thenByDescending { it.count }),
         releaseBySpecies = cs.groupBy { it.species }.map { (sp, l) -> release(sp, l) }.sortedByDescending { it.released + it.kept + it.unknown },
     )
 }
@@ -450,9 +501,12 @@ private fun addSpan(from: Long, to: Long, acc: LongArray) {
     }
 }
 
-fun fmtDuration(ms: Long): String {
-    val m = ms / 60_000
-    return if (m < 60) "$m min" else String.format(Locale.FRENCH, "%d h %02d", m / 60, m % 60)
+/** Toute durée, à l'écran comme dans ce que reçoit Sol: hh:mm:ss. */
+fun hhmmss(ms: Long): String {
+    val t = (ms / 1000).coerceAtLeast(0)
+    return String.format(Locale.ROOT, "%02d:%02d:%02d", t / 3600, (t % 3600) / 60, t % 60)
 }
+
+fun fmtDuration(ms: Long): String = hhmmss(ms)
 
 fun fmtRate(r: Double?): String = r?.let { String.format(Locale.FRENCH, "%.1f prises/h", it) } ?: "données insuffisantes"

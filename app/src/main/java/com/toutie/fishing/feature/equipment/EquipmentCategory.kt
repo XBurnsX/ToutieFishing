@@ -56,7 +56,12 @@ val CONDITION_KEYS =
         "ensoleille" to "Ensoleillé",
         "nuageux" to "Nuageux",
         "eau_claire" to "Eau claire",
+        "eau_legerement_trouble" to "Eau peu trouble",
         "eau_trouble" to "Eau trouble",
+        "eau_calme" to "Eau calme",
+        "courant_faible" to "Courant faible",
+        "courant_moyen" to "Courant moyen",
+        "courant_fort" to "Courant fort",
         "courant" to "Courant",
     )
 
@@ -117,5 +122,6 @@ fun ozTextToGrams(text: String?): Double? {
                 if (a == null || b == null || b == 0.0) return null else a / b
             } else part.toDoubleOrNull() ?: return null
     }
-    return total * 28.3495
+    // Arrondi au centième, comme les poids des leurres (sinon 1/4 oz = 7,0874 g exclurait un leurre de 7,09 g à tort).
+    return Math.round(total * 28.3495 * 100.0) / 100.0
 }

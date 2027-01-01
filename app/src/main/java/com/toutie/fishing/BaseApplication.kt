@@ -17,6 +17,7 @@ class BaseApplication : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
 
+        com.toutie.fishing.core.ai.AiGateway.init(this)
         Timber.plant(Timber.DebugTree())
     }
 }
